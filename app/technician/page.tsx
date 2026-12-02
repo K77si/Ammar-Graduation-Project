@@ -506,7 +506,7 @@ export default function TechnicianPage() {
   if (!ready) return <main className="app-shell" style={{ minHeight: '100vh' }} aria-busy="true" />
 
   return (
-    <main dir="rtl" className="app-shell">
+    <main dir="rtl" className="app-shell sanad-portal-modern-v20251203">
       {menu && <button aria-label="إغلاق القائمة" className="mobile-scrim" onClick={() => setMenu(false)} />}
       <aside className={`sidebar ${menu ? 'sidebar-open' : ''}`} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div>

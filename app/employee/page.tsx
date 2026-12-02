@@ -618,7 +618,7 @@ export default function EmployeePage() {
   if (!entered) return <main className="employee-portal" style={{ minHeight: '100vh' }} aria-busy="true" />
 
   return (
-    <main dir="rtl" className="employee-portal">
+    <main dir="rtl" className="employee-portal sanad-portal-modern-v20251203">
       
       {/* شريط الإشعارات المتحرك العلوي (Live Ticker Banner) */}
       {liveBanner && (
@@ -635,10 +635,10 @@ export default function EmployeePage() {
       <header className="employee-portal-header">
         <div className="employee-portal-brand">
           <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center', flexShrink: 0 }}><SanadMark size={36} /></div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <h1>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
-            <p className="day-greeting" style={{ ...greetingStyle, fontSize: '15px', margin: '4px 0 0' }}>{greeting}، {userName}</p>
-            {employeeNumber && <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed' }}>{employeeNumber}</Ltr></p>}
+          <div className="employee-portal-identity">
+            <p className="day-greeting" style={greetingStyle}>{greeting}، {userName}</p>
+            <div className="eyebrow">{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</div>
+            {employeeNumber && <p className="employee-portal-emp-no">رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed' }}>{employeeNumber}</Ltr></p>}
           </div>
         </div>
 
@@ -706,7 +706,7 @@ export default function EmployeePage() {
       </header>
 
       {/* المحتوى */}
-      <div style={{ padding: '2rem 0', flex: 1, display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <div className="employee-portal-body">
         <div className="portal-switch">
           <button type="button" className={portalView === 'اسأل سند' ? 'active' : ''} onClick={() => setPortalView('اسأل سند')}><Bot size={16} /> اسأل سند</button>
           <button type="button" className={portalView === 'البلاغات' ? 'active' : ''} onClick={() => setPortalView('البلاغات')}><Ticket size={16} /> البلاغات</button>
@@ -717,9 +717,9 @@ export default function EmployeePage() {
           </div>
         ) : (
         <>
-        <div>
-          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--text)', margin: 0 }}>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: 1.7, margin: '6px 0 0' }}>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
+        <div className="employee-portal-section-lead">
+          <h2>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
+          <p>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
 
         {awaitingMe.length > 0 && (
@@ -804,6 +804,7 @@ export default function EmployeePage() {
               {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}
             </div>
           ) : isHead ? (
+            <div className="tech-queue-wrap">
             <table className="tech-queue tech-queue--head">
               <colgroup>
                 <col className="employee-col-no" />
@@ -836,7 +837,9 @@ export default function EmployeePage() {
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
+            <div className="tech-queue-wrap">
             <table className="tech-queue tech-queue--employee">
               <colgroup>
                 <col className="employee-col-no" />
@@ -874,6 +877,7 @@ export default function EmployeePage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
         </>
@@ -883,24 +887,32 @@ export default function EmployeePage() {
       {/* نافذة تفاصيل التذكرة والمراسلة والتقييم */}
       {selectedTicket && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedTicket(null) }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-          <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: '600px', maxHeight: '85vh', overflowY: 'auto', color: 'var(--text)' }}>
-            
-            <div className="modal-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: `1px solid ${'var(--border)'}`, paddingBottom: '1rem' }}>
+          <div className="tech-sheet" role="dialog" aria-modal="true" aria-labelledby="employee-ticket-title">
+            <div className="tech-sheet-head">
               <div>
-                <span className="ticket-no" style={{ ...ticketNoStyle, display: 'block', marginBottom: '4px' }}>{formatTicketNo(selectedTicket.ticket_number)}</span>
-                <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>{selectedTicket.title}</h3>
+                <div className="tech-sheet-kicker">
+                  <span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(selectedTicket.ticket_number)}</span>
+                  <StatusBadge status={selectedTicket.status} />
+                  {selectedTicket.rating ? <span className="tech-sheet-rate">التقييم {selectedTicket.rating}/5</span> : null}
+                </div>
+                <h3 id="employee-ticket-title">{selectedTicket.title}</h3>
               </div>
-              <button onClick={() => setSelectedTicket(null)} aria-label="إغلاق" title="إغلاق" style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+              <button type="button" className="tech-sheet-close" onClick={() => setSelectedTicket(null)} aria-label="إغلاق" title="إغلاق"><X size={18} /></button>
             </div>
-
-            {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 12px', color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '1rem', fontSize: '13px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <StatusBadge status={selectedTicket.status} />
-              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {selectedTicket.user_id ? (names[selectedTicket.user_id] || userName) : userName}</span>
-              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>يعمل عليها:</b> {selectedTicket.assigneeName || (selectedTicket.assigned_to ? (names[selectedTicket.assigned_to] || 'فني الدعم') : 'بانتظار فني')}</span>
+            <div className="tech-sheet-body">
+            <div className="ticket-meta">
+              <div>
+                <b>مقدّم البلاغ</b>
+                <span>{selectedTicket.user_id ? (names[selectedTicket.user_id] || userName) : userName}</span>
+              </div>
+              <div>
+                <b>يعمل عليها</b>
+                <span>{selectedTicket.assigneeName || (selectedTicket.assigned_to ? (names[selectedTicket.assigned_to] || 'فني الدعم') : 'بانتظار فني')}</span>
+              </div>
             </div>
+            {actionMsg && <p style={{ fontSize: '13px', margin: 0, color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
             <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} />
-            {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 1rem' }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
+            {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
 
             {/* الردود */}
             <div style={{ marginBottom: '1.5rem' }}>
@@ -946,8 +958,8 @@ export default function EmployeePage() {
             )}
 
             <TicketHistory events={events} />
-            <div style={{ marginTop: '1rem' }}><TicketFiles ticketId={selectedTicket.id} canUpload={selectedTicket.user_id === userId && selectedTicket.status !== 'ملغاة'} /></div>
-
+            <div><TicketFiles ticketId={selectedTicket.id} canUpload={selectedTicket.user_id === userId && selectedTicket.status !== 'ملغاة'} /></div>
+            </div>
           </div>
         </div>
       )}
