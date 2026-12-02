@@ -28,6 +28,40 @@ const supabase = browserSupabase()
 
 const STATUSES = WORK_STATUSES
 
+type TechNoticeKind = 'urgent' | 'outage' | 'delayed' | 'assign' | 'return' | 'rating' | 'info'
+
+interface TechNotice {
+  id: string
+  message: string
+  ticketId?: string
+  kind: TechNoticeKind
+}
+
+function ticketIdFromNoticeId(id: string) {
+  const match = id.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/)
+  return match?.[1]
+}
+
+function inferNoticeKind(id: string, message: string): TechNoticeKind {
+  if (id.endsWith('-rated') || message.includes('تقييم')) return 'rating'
+  if (message.includes('تعطل قسم') || message.includes('تعطل')) return 'outage'
+  if (message.includes('عاجل')) return 'urgent'
+  if (message.includes('متأخر')) return 'delayed'
+  if (message.includes('أُسند') || id.startsWith('assign-')) return 'assign'
+  if (message.includes('ردّ الموظف') || id.startsWith('return-')) return 'return'
+  return 'info'
+}
+
+function noticeKindLabel(kind: TechNoticeKind) {
+  if (kind === 'urgent') return 'عاجل'
+  if (kind === 'outage') return 'تعطل'
+  if (kind === 'delayed') return 'متأخر'
+  if (kind === 'assign') return 'إسناد'
+  if (kind === 'return') return 'رد موظف'
+  if (kind === 'rating') return 'تقييم'
+  return 'تنبيه'
+}
+
 interface TicketItem {
   id: string
   title: string
@@ -74,14 +108,14 @@ export default function TechnicianPage() {
   const [userId, setUserId] = useState('')
   const userIdRef = useRef('')
   const userNameRef = useRef('فني الدعم')
-  const [notices, setNotices] = useState<Array<{ id: string; message: string }>>([])
+  const [notices, setNotices] = useState<TechNotice[]>([])
   const [noticeUnread, setNoticeUnread] = useState(false)
   const noticeAcked = useRef(new Set<string>())
-  const heldNotices = useRef<Array<{ id: string; message: string }>>([])
+  const heldNotices = useRef<TechNotice[]>([])
   const [showNotices, setShowNotices] = useState(false)
   const [alertsOn, setAlertsOn] = useState(true)
   const openTicketId = useRef('')
-  const seenTickets = useRef<Map<string, { status: string; assigned: string; delayed: boolean }> | null>(null)
+  const seenTickets = useRef<Map<string, { status: string; assigned: string; delayed: boolean; rating?: number | null }> | null>(null)
   const { permission: notifyPermission, request: requestNotify } = useNotifyPermission()
   const [tickets, setTickets] = useState<TicketItem[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
@@ -153,19 +187,32 @@ export default function TechnicianPage() {
       const previous = seenTickets.current
       const ticketById = new Map(mapped.map((ticket) => [ticket.id, ticket]))
       const workRows = workEvents || []
-      const bag: Array<{ id: string; message: string; rank: number }> = []
-      const push = (id: string, message: string, rank: number) => {
+      const bag: Array<TechNotice & { rank: number }> = []
+      const push = (id: string, message: string, rank: number, ticketId?: string, kind?: TechNoticeKind) => {
         if (!id || bag.some((item) => item.id === id || item.message === message)) return
         const twin = heldNotices.current.find((item) => item.message === message && item.id !== id)
         if (twin && noticeAcked.current.has(twin.id)) {
           noticeAcked.current.add(id)
           rememberNotices(uid, [id])
         }
-        bag.push({ id, message, rank })
+        const resolvedKind = kind || inferNoticeKind(id, message)
+        bag.push({
+          id,
+          message,
+          rank,
+          ticketId: ticketId || ticketIdFromNoticeId(id),
+          kind: resolvedKind,
+        })
       }
-      const hold = (id: string, message: string) => {
-        if (!heldNotices.current.some((item) => item.id === id || item.message === message)) heldNotices.current.push({ id, message })
-        push(id, message, 1)
+      const hold = (id: string, message: string, ticketId?: string, kind?: TechNoticeKind) => {
+        const item: TechNotice = {
+          id,
+          message,
+          ticketId: ticketId || ticketIdFromNoticeId(id),
+          kind: kind || inferNoticeKind(id, message),
+        }
+        if (!heldNotices.current.some((entry) => entry.id === id || entry.message === message)) heldNotices.current.push(item)
+        push(id, message, 1, item.ticketId, item.kind)
       }
       if (showAlerts) {
         mapped.forEach((ticket) => {
@@ -178,10 +225,12 @@ export default function TechnicianPage() {
               ticket.is_outage
                 ? `بلاغ تعطل قسم ${no}${late ? ' بلا فني منذ أكثر من يوم' : ' بانتظار الاستلام'}.`
                 : `بلاغ عاجل ${no}${late ? ' بلا فني منذ أكثر من يوم' : ' بانتظار الاستلام'}.`,
-              0
+              0,
+              ticket.id,
+              ticket.is_outage ? 'outage' : 'urgent'
             )
           } else if (isDelayed(ticket)) {
-            push(`${ticket.id}-delayed`, `بلاغ متأخر ${no} بلا فني منذ أكثر من يوم.`, 0)
+            push(`${ticket.id}-delayed`, `بلاغ متأخر ${no} بلا فني منذ أكثر من يوم.`, 0, ticket.id, 'delayed')
           }
         })
         workRows.forEach((event) => {
@@ -194,14 +243,14 @@ export default function TechnicianPage() {
           if (plain.startsWith('الفني:')) {
             const named = plain.slice('الفني:'.length).trim()
             if (myName && named && named !== myName) return
-            push(`assign-${event.id}`, `أُسند إليك البلاغ ${no}.`, 1)
+            push(`assign-${event.id}`, `أُسند إليك البلاغ ${no}.`, 1, ticket.id, 'assign')
             return
           }
           if (event.from_status === 'بانتظار الموظف' && event.to_status === 'قيد المعالجة' && event.actor_name !== myName) {
-            push(`return-${event.id}`, `ردّ الموظف على البلاغ ${no} وعاد للمعالجة.`, 2)
+            push(`return-${event.id}`, `ردّ الموظف على البلاغ ${no} وعاد للمعالجة.`, 2, ticket.id, 'return')
           }
         })
-        heldNotices.current.forEach((item) => push(item.id, item.message, 1))
+        heldNotices.current.forEach((item) => push(item.id, item.message, 1, item.ticketId, item.kind))
         if (previous) {
           mapped.forEach((ticket) => {
             const before = previous.get(ticket.id)
@@ -209,11 +258,11 @@ export default function TechnicianPage() {
             const urgent = ticket.priority === 'عاجل' || ticket.is_outage
             if (!before && ticket.status === 'مفتوحة' && urgent && (!ticket.assigned_to || ticket.assigned_to === uid)) {
               notifyDesktop(ticket.is_outage ? `بلاغ تعطل قسم ${no}` : `بلاغ عاجل جديد ${no}`, ticket.title, `${ticket.id}-new`)
-              if (ticket.assigned_to === uid) hold(`${ticket.id}-new`, ticket.is_outage ? `بلاغ تعطل قسم ${no} أُسند إليك.` : `بلاغ عاجل جديد ${no} أُسند إليك.`)
+              if (ticket.assigned_to === uid) hold(`${ticket.id}-new`, ticket.is_outage ? `بلاغ تعطل قسم ${no} أُسند إليك.` : `بلاغ عاجل جديد ${no} أُسند إليك.`, ticket.id, ticket.is_outage ? 'outage' : 'urgent')
             } else if (before && ticket.assigned_to === uid && before.assigned !== uid) {
               notifyDesktop(`أُسند إليك البلاغ ${no}`, ticket.title, `${ticket.id}-assigned`)
               const match = workRows.find((event) => event.ticket_id === ticket.id && (event.note || '').replace(/^سند · /, '').startsWith('الفني:'))
-              hold(match ? `assign-${match.id}` : `${ticket.id}-assigned-now`, `أُسند إليك البلاغ ${no}.`)
+              hold(match ? `assign-${match.id}` : `${ticket.id}-assigned-now`, `أُسند إليك البلاغ ${no}.`, ticket.id, 'assign')
             } else if (before && ticket.assigned_to === uid && before.status === 'بانتظار الموظف' && ticket.status === 'قيد المعالجة') {
               const related = workRows.filter((event) => event.ticket_id === ticket.id && event.from_status === 'بانتظار الموظف' && event.to_status === 'قيد المعالجة')
               const employeeDid = related.some((event) => event.actor_name !== myName && !(event.note || '').startsWith('سند · رد'))
@@ -221,8 +270,11 @@ export default function TechnicianPage() {
               if (!onlyOwn) {
                 notifyDesktop(`ردّ الموظف على البلاغ ${no}`, ticket.title, `${ticket.id}-reply`)
                 const match = related.find((event) => event.actor_name !== myName && !(event.note || '').startsWith('سند · رد'))
-                hold(match ? `return-${match.id}` : `${ticket.id}-returned-now`, `ردّ الموظف على البلاغ ${no} وعاد للمعالجة.`)
+                hold(match ? `return-${match.id}` : `${ticket.id}-returned-now`, `ردّ الموظف على البلاغ ${no} وعاد للمعالجة.`, ticket.id, 'return')
               }
+            } else if (before && ticket.assigned_to === uid && (before.rating == null || before.rating === undefined) && typeof ticket.rating === 'number' && ticket.rating >= 1) {
+              notifyDesktop(`تقييم جديد على البلاغ ${no}`, `${ticket.rating}/5`, `${ticket.id}-rated`)
+              hold(`${ticket.id}-rated`, `تقييم جديد على البلاغ ${no}: ${ticket.rating}/5.`, ticket.id, 'rating')
             } else if (before && isDelayed(ticket) && !before.delayed) {
               notifyDesktop(`بلاغ متأخر ${no}`, 'بلا فني منذ أكثر من يوم.', `${ticket.id}-delayed`)
             }
@@ -232,9 +284,9 @@ export default function TechnicianPage() {
       } else {
         heldNotices.current = []
       }
-      seenTickets.current = new Map(mapped.map((ticket) => [ticket.id, { status: ticket.status, assigned: ticket.assigned_to || '', delayed: isDelayed(ticket) }]))
+      seenTickets.current = new Map(mapped.map((ticket) => [ticket.id, { status: ticket.status, assigned: ticket.assigned_to || '', delayed: isDelayed(ticket), rating: ticket.rating ?? null }]))
       const fresh = showAlerts
-        ? unseenNotices(uid, bag.sort((a, b) => a.rank - b.rank).map(({ id, message }) => ({ id, message }))).slice(0, 8)
+        ? unseenNotices(uid, bag.sort((a, b) => a.rank - b.rank).map(({ id, message, ticketId, kind }) => ({ id, message, ticketId, kind }))).slice(0, 8)
         : []
       setNotices(fresh)
       setNoticeUnread(fresh.some((item) => !noticeAcked.current.has(item.id)))
@@ -485,14 +537,38 @@ export default function TechnicianPage() {
               <button className="icon-btn" aria-label="التنبيهات" onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات"><Bell /></button>
               {noticeUnread && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }} />}
               {showNotices && (
-                <div style={{ position: 'absolute', left: 0, top: '46px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', width: '280px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', zIndex: 100, padding: '12px' }}>
-                  <strong style={{ display: 'block', fontSize: '13px', marginBottom: '8px' }}>تنبيهات العمل</strong>
+                <div className="tech-alerts-menu">
+                  <strong>تنبيهات العمل</strong>
                   <DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />
                   {notices.length === 0 ? (
-                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</div>
-                  ) : notices.map((notice) => (
-                    <div key={notice.id} style={{ fontSize: '12px', padding: '8px', background: 'var(--field)', borderRadius: '6px', marginBottom: '6px' }}>{notice.message}</div>
-                  ))}
+                    <p className="alerts-empty">{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</p>
+                  ) : notices.map((notice) => {
+                    const ticket = notice.ticketId ? tickets.find((item) => item.id === notice.ticketId) : undefined
+                    const ticketNo = ticket ? formatTicketNo(ticket.ticket_number) : (notice.message.match(/#\d+/)?.[0] || '')
+                    if (!ticket) {
+                      return (
+                        <p key={notice.id} className="tech-notice-static">
+                          <span className={`tech-notice-tag tech-notice-tag--${notice.kind}`}>{noticeKindLabel(notice.kind)}</span>
+                          <span className="tech-notice-text">{notice.message}</span>
+                        </p>
+                      )
+                    }
+                    return (
+                      <button
+                        key={notice.id}
+                        type="button"
+                        className={`tech-notice-item tech-notice-item--${notice.kind}`}
+                        onClick={() => {
+                          setShowNotices(false)
+                          void openTicket(ticket)
+                        }}
+                      >
+                        <span className={`tech-notice-tag tech-notice-tag--${notice.kind}`}>{noticeKindLabel(notice.kind)}</span>
+                        {ticketNo && ticketNo !== '—' ? <span className="tech-notice-no" dir="ltr">{ticketNo}</span> : null}
+                        <span className="tech-notice-text">{notice.message}</span>
+                      </button>
+                    )
+                  })}
                 </div>
               )}
             </div>

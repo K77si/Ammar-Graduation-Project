@@ -408,6 +408,142 @@ html.dark body {
   color: var(--text-muted);
 }
 
+/* sanad-tech-work-notices-v1 */
+.tech-alerts-menu {
+  position: absolute;
+  left: 0;
+  top: 46px;
+  width: 300px;
+  max-height: 380px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  padding: 12px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tech-alerts-menu > strong {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.tech-notice-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  text-align: right;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tech-notice-item:hover {
+  background: var(--accent-light);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.tech-notice-item--urgent,
+.tech-notice-item--outage {
+  border-inline-start: 3px solid #ef4444;
+}
+
+.tech-notice-item--delayed {
+  border-inline-start: 3px solid #f59e0b;
+}
+
+.tech-notice-item--assign {
+  border-inline-start: 3px solid #8b5cf6;
+}
+
+.tech-notice-item--return {
+  border-inline-start: 3px solid #3b82f6;
+}
+
+.tech-notice-item--rating {
+  border-inline-start: 3px solid #10b981;
+}
+
+.tech-notice-static {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  text-align: right;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tech-notice-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.tech-notice-tag--urgent,
+.tech-notice-tag--outage {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+
+.tech-notice-tag--delayed {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.tech-notice-tag--assign {
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+}
+
+.tech-notice-tag--return {
+  background: rgba(59, 130, 246, 0.14);
+  color: #2563eb;
+}
+
+.tech-notice-tag--rating {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.tech-notice-tag--info {
+  background: var(--field);
+  color: var(--text-muted);
+}
+
+.tech-notice-no {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7c3aed;
+  letter-spacing: 0.02em;
+}
+
+.tech-notice-text {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .top-avatar {
   width: 32px;
   height: 32px;
