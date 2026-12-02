@@ -14,6 +14,7 @@ import {
   isTechnicianRole,
   normalizeDigits,
   passwordError,
+  passwordRuleText,
   roleLabel,
   statusLabel,
   savedDepartments,
@@ -962,7 +963,7 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
     if (!canManage(actor, 'settings')) return say('إعدادات النظام من صلاحية الإعدادات.')
     const ai = desk.settings.ai_enabled ? 'المساعد شغّال' : 'المساعد متوقف'
     const mail = desk.settings.email_alerts ? 'تنبيهات البوابة مفعّلة' : 'تنبيهات البوابة متوقفة'
-    const password = desk.settings.strict_auth ? 'كلمة المرور صارمة: 8 أحرف وفيها حرف ورقم.' : 'كلمة المرور 6 أحرف على الأقل، و123456 ممنوعة.'
+    const password = `شروط كلمة المرور: ${passwordRuleText(desk.settings.strict_auth)}`
     const change = desk.settings.force_password_change ? 'الحساب الجديد يغيّر كلمة المرور عند أول دخول.' : 'لا يُفرض تغيير كلمة المرور.'
     const departments = canSeeDepartments(actor) ? `\nالأقسام الحالية ${desk.departments.length}: ${desk.departments.join('، ')}` : ''
     return say(`${ai}. ${mail}. ${password} ${change}${departments}`, { kind: 'stats' })
@@ -1011,7 +1012,7 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
       })
     }
     if (found.length > 1) return say('أكثر من حساب. ابحث واختر واحداً.', { choices: [...personChoices(found), CANCEL], draft: { intent: 'reset_password', step: 'pick' } })
-    return passwordPrompt(found[0])
+    return passwordPrompt(found[0], desk.settings.strict_auth)
   }
   if (/احذف|حذف حساب|عطّل حساب|عطل حساب|تعطيل حساب|أوقف حساب|اوقف حساب/.test(question)) {
     const disabling = /عط|اوقف|أوقف/.test(question)
@@ -1069,9 +1070,9 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
   return null
 }
 
-function passwordPrompt(person: Person): DeskReply {
+function passwordPrompt(person: Person, strict: boolean): DeskReply {
   if (isOwner(person)) return say('لا يمكن تغيير كلمة مرور المالك من هنا.')
-  return say(`اكتب كلمة المرور الجديدة لـ ${person.full_name} في حقل كلمة المرور. لن تُحفظ في المحادثة ولن أعيدها.`, {
+  return say(`اكتب كلمة المرور الجديدة لـ ${person.full_name} في حقل كلمة المرور. الشروط: ${passwordRuleText(strict)}. لن تُحفظ في المحادثة ولن أعيدها.`, {
     choices: [CANCEL],
     draft: { intent: 'reset_password', step: 'password', userId: person.id }
   })
@@ -1101,13 +1102,13 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
   if (draft.intent === 'reset_password' && draft.step === 'pick') {
     const person = choice ? desk.people.find((item) => item.id === choice) : null
     if (!person) return say('اختر الحساب من الأزرار، أو ألغِ الأمر.', { choices: [CANCEL], draft })
-    return passwordPrompt(person)
+    return passwordPrompt(person, desk.settings.strict_auth)
   }
   if (draft.intent === 'reset_password' && draft.step === 'password') {
     const secret = (input.secret || '').trim()
-    if (!secret) return say('اكتب كلمة المرور في حقل كلمة المرور. لا تُكتب داخل رسالة المحادثة.', { choices: [CANCEL], draft })
+    if (!secret) return say(`اكتب كلمة المرور في حقل كلمة المرور، لا داخل الرسالة. الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
     const weak = passwordError(secret, desk.settings.strict_auth)
-    if (weak) return say(weak, { choices: [CANCEL], draft })
+    if (weak) return say(`${weak} الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
     const person = desk.people.find((item) => item.id === draft.userId)
     return say(`تأكيد تعيين كلمة مرور جديدة لـ ${person?.full_name || 'الحساب'}. لن تُعرض الكلمة.`, {
       choices: [CANCEL],
@@ -1370,13 +1371,13 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     if (!/^\d{9}$/.test(employeeNumber)) return say('رقم الموظف يجب أن يكون 9 أرقام.', { choices: [CANCEL], draft })
     draft.employeeNumber = employeeNumber
     draft.step = 'password'
-    return say('اكتب كلمة المرور. لن أعيدها في الرد.', { choices: [CANCEL], draft })
+    return say(`اكتب كلمة المرور في حقل كلمة المرور. الشروط: ${passwordRuleText(desk.settings.strict_auth)}. لن تُحفظ في المحادثة ولن أعيدها.`, { choices: [CANCEL], draft })
   }
   if (draft.step === 'password') {
     const secret = (input.secret || '').trim()
-    if (!secret) return say('اكتب كلمة المرور في حقل كلمة المرور. لا تُكتب داخل رسالة المحادثة.', { choices: [CANCEL], draft })
+    if (!secret) return say(`اكتب كلمة المرور في حقل كلمة المرور، لا داخل الرسالة. الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
     const weak = passwordError(secret, desk.settings.strict_auth)
-    if (weak) return say(weak, { choices: [CANCEL], draft })
+    if (weak) return say(`${weak} الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
     delete draft.password
     return say(`راجع الحساب ثم أكد:\nالاسم: ${draft.fullName}\nالدور: ${roleLabel(draft.role)}\nالقسم: ${draft.department}\nالبريد: ${draft.email}\nالمستخدم: ${draft.username}\nرقم الموظف: ${draft.employeeNumber}\nكلمة المرور محفوظة لهذه الخطوة ولن تُعرض.`, {
       choices: [CANCEL],

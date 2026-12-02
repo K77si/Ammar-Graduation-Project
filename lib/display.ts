@@ -116,6 +116,11 @@ export function randomEmployeeNumber() {
   return String(100000000 + Math.floor(Math.random() * 900000000))
 }
 
+export function passwordRuleText(strict = false) {
+  if (strict) return '8 أحرف على الأقل، منها حرف واحد على الأقل ورقم واحد على الأقل.'
+  return '6 أحرف على الأقل، ولا يُشترط رقم. كلمة 123456 غير مسموحة.'
+}
+
 export function passwordError(password: string, strict = false) {
   if (password.length < 6) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
   if (password === '123456') return 'كلمة المرور 123456 غير مسموحة. اختر كلمة أخرى.'
