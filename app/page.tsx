@@ -1279,45 +1279,54 @@ export default function Page() {
               ) : filteredTickets.length === 0 ? (
                 <div className="empty-state">{ticketQuery.trim() || ticketNoQuery.trim() ? 'لا توجد بلاغات مطابقة للبحث.' : 'لا توجد بلاغات مسجلة حالياً.'}</div>
               ) : (
-                <div className="table-scroll">
-                  <table>
+                <div className="tech-queue-wrap">
+                  <table className="tech-queue">
+                    <colgroup>
+                      <col className="tech-queue-col-no" />
+                      <col className="tech-queue-col-problem" />
+                      <col className="tech-queue-col-requester" />
+                      <col className="tech-queue-col-status" />
+                      <col className="tech-queue-col-priority" />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>رقم البلاغ</th>
                         <th>المشكلة</th>
                         <th>مقدّم البلاغ</th>
-                        <th>القسم</th>
-                        <th>نوع العطل</th>
-                        <th>الفني</th>
                         <th>الحالة</th>
                         <th>الأهمية</th>
-                        <th>التاريخ والوقت</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredTickets.map((ticket) => {
                         const requester = users.find((person) => person.id === ticket.user_id)
-                        const worker = users.find((person) => person.id === ticket.assigned_to)
-                        const closed = ticket.status === 'منجزة' || ticket.status === 'مغلقة'
                         const late = isDelayed(ticket)
+                        const dept = departmentLabel(ticket.affected_department || requester?.department)
+                        const deptLabel = dept && dept !== 'غير محدد' ? dept : ''
                         return (
-                          <tr key={ticket.id} onClick={() => openAdminTicket(ticket)} style={{ cursor: 'pointer', background: late ? 'rgba(239, 68, 68, 0.06)' : undefined }}>
-                            <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
-                            <td className="cell-wrap">
-                              <b>{ticket.title}</b>
-                              <span style={{ display: 'flex', gap: '6px', marginTop: '4px', fontSize: '11px', fontWeight: 700 }}>
-                                {ticket.is_outage && <span style={{ color: '#b45309' }}>بلاغ قسم</span>}
-                                {ticket.is_private && <span style={{ color: '#64748b' }}>خاص</span>}
-                                {late && <span style={{ color: '#ef4444' }}>متأخر</span>}
-                              </span>
+                          <tr key={ticket.id} className={late ? 'tech-queue-row--late' : undefined} onClick={() => openAdminTicket(ticket)}>
+                            <td className="tech-queue-no-cell"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
+                            <td className="tech-queue-problem-cell">
+                              <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                              {(ticket.is_outage || ticket.is_private || late) && (
+                                <span className="tech-queue-tags">
+                                  {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
+                                  {ticket.is_private && <span className="tech-queue-tag">خاص</span>}
+                                  {late && <span className="tech-queue-tag tech-queue-tag--late">متأخر</span>}
+                                </span>
+                              )}
                             </td>
-                            <td><b>{requester?.full_name || 'غير معروف'}</b>{requester?.employee_number && <small style={{ display: 'block', color: 'var(--text-muted)', fontWeight: 600 }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed', fontWeight: 800 }}>{requester.employee_number}</Ltr></small>}</td>
-                            <td>{ticket.affected_department || requester?.department || 'غير محدد'}</td>
-                            <td>{ticket.fault_type || '—'}</td>
-                            <td>{ticket.assigneeName || worker?.full_name || 'بانتظار فني'}</td>
-                            <td><StatusBadge status={ticket.status} /></td>
-                            <td><PriorityBadge priority={ticket.priority} /></td>
-                            <td>{formatTicketWhen(ticket.created_at)}</td>
+                            <td className="tech-queue-requester-cell">
+                              <div className="tech-queue-requester">
+                                <span className="tech-queue-requester-line">
+                                  <b>{requester?.full_name || 'غير معروف'}</b>
+                                  {deptLabel ? <span className="tech-queue-requester-dept">{deptLabel}</span> : null}
+                                </span>
+                                {requester?.employee_number ? <Ltr as="span" className="tech-queue-requester-no">{requester.employee_number}</Ltr> : null}
+                              </div>
+                            </td>
+                            <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} /></td>
+                            <td className="tech-queue-pill-cell"><PriorityBadge priority={ticket.priority} /></td>
                           </tr>
                         )
                       })}

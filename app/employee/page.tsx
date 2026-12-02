@@ -804,7 +804,7 @@ export default function EmployeePage() {
               {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}
             </div>
           ) : isHead ? (
-            <table className="ticket-cards employee-tickets-table employee-tickets-table--head">
+            <table className="tech-queue tech-queue--head">
               <colgroup>
                 <col className="employee-col-no" />
                 <col className="employee-col-requester" />
@@ -837,7 +837,7 @@ export default function EmployeePage() {
               </tbody>
             </table>
           ) : (
-            <table className="ticket-cards employee-tickets-table">
+            <table className="tech-queue tech-queue--employee">
               <colgroup>
                 <col className="employee-col-no" />
                 <col className="employee-col-problem" />

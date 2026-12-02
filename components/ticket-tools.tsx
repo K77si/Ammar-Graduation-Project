@@ -54,12 +54,6 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
 
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
-      {staff && !finished && actor === 'technician' && ticket.status === 'مفتوحة' && unassigned && (
-        <div className="ticket-claim-card">
-          <p>{claimHint || 'البلاغ في قائمة الانتظار. استلمه ليُسند إليك.'}</p>
-          {!claimHint && <button type="button" className="ticket-claim" disabled={busy} onClick={() => onRun('claim')}>استلام البلاغ</button>}
-        </div>
-      )}
       <div className="ticket-times">
         <div>
           <span>وقت الفتح</span>
@@ -88,7 +82,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
       </div>
       {ticket.priority === 'عاجل' && ticket.priority_reason && (
         <p className="ticket-priority-reason" dir="rtl">
-          سبب الأهمية: {ticket.priority_reason}
+          <b>سبب الأهمية: </b>{ticket.priority_reason}
         </p>
       )}
       {ticket.resolution && <p style={{ margin: 0, fontSize: '13px' }}><b>{ticket.status === 'منجزة' || ticket.status === 'مغلقة' ? 'الحل:' : 'الحل السابق (قبل إعادة الفتح):'}</b> {ticket.resolution}</p>}
@@ -159,49 +153,52 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
               </Row>
             </>
           )}
+          {actor === 'admin' && ticket.status !== 'منجزة' && (
+            <Row>
+              <select aria-label="الفني" value={assignee} onChange={(event) => setAssignee(event.target.value)} style={field}>
+                <option value="">{unassigned ? 'تعيين فني' : 'إعادة التعيين'}</option>
+                {technicians.map((person) => (
+                  <option key={person.id} value={person.id} disabled={!acceptsNewTicket(person.availability) || person.id === ticket.assigned_to}>
+                    {person.name} · {person.availability || AVAILABILITY[0]} · البلاغات النشطة: {person.openCount}
+                  </option>
+                ))}
+              </select>
+              <button type="button" disabled={busy || !assignee} onClick={() => onRun('assign', { technician_id: assignee })} style={primaryBtn}>تعيين</button>
+            </Row>
+          )}
+          {actor === 'admin' && technicians.length === 0 && ticket.status !== 'منجزة' && <p style={muted}>لا يوجد فنيون مسجّلون.</p>}
+          {actor === 'admin' && (
+            <>
+              <p style={muted}>اختر سبب الإغلاق.</p>
+              <select
+                aria-label="سبب الإغلاق"
+                value={adminCloseReason}
+                onChange={(event) => setAdminCloseReason(event.target.value)}
+                style={{ ...field, width: '100%' }}
+              >
+                <option value="">اختر السبب</option>
+                {ADMIN_CLOSE_REASONS.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={busy || !adminCloseReason}
+                onClick={() => onRun('admin_close', { close_reason: adminCloseReason, resolution: resolution.trim() })}
+                style={dangerBtn}
+              >
+                إغلاق البلاغ
+              </button>
+            </>
+          )}
         </Box>
       )}
 
-      {actor === 'admin' && !finished && (
-        <Box title="إغلاق البلاغ">
-          <p style={muted}>اختر سبب الإغلاق.</p>
-          <select
-            aria-label="سبب الإغلاق"
-            value={adminCloseReason}
-            onChange={(event) => setAdminCloseReason(event.target.value)}
-            style={{ ...field, width: '100%' }}
-          >
-            <option value="">اختر السبب</option>
-            {ADMIN_CLOSE_REASONS.map((item) => (
-              <option key={item} value={item}>{item}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            disabled={busy || !adminCloseReason}
-            onClick={() => onRun('admin_close', { close_reason: adminCloseReason, resolution: resolution.trim() })}
-            style={dangerBtn}
-          >
-            إغلاق البلاغ
-          </button>
-        </Box>
-      )}
-
-      {actor === 'admin' && !finished && ticket.status !== 'منجزة' && (
-        <Box title={unassigned ? 'تعيين فني' : 'إعادة التعيين'}>
-          <Row>
-            <select aria-label="الفني" value={assignee} onChange={(event) => setAssignee(event.target.value)} style={field}>
-              <option value="">اختر الفني</option>
-              {technicians.map((person) => (
-                <option key={person.id} value={person.id} disabled={!acceptsNewTicket(person.availability) || person.id === ticket.assigned_to}>
-                  {person.name} · {person.availability || AVAILABILITY[0]} · البلاغات النشطة: {person.openCount}
-                </option>
-              ))}
-            </select>
-            <button type="button" disabled={busy || !assignee} onClick={() => onRun('assign', { technician_id: assignee })} style={primaryBtn}>تعيين</button>
-          </Row>
-          {technicians.length === 0 && <p style={muted}>لا يوجد فنيون مسجّلون.</p>}
-        </Box>
+      {staff && !finished && actor === 'technician' && ticket.status === 'مفتوحة' && unassigned && (
+        <div className="ticket-claim-card">
+          <p>{claimHint || 'البلاغ في قائمة الانتظار. استلمه ليُسند إليك.'}</p>
+          {!claimHint && <button type="button" className="ticket-claim" disabled={busy} onClick={() => onRun('claim')}>استلام البلاغ</button>}
+        </div>
       )}
 
       {staff && !finished && (

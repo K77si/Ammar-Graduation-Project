@@ -649,6 +649,42 @@ table.tech-queue col.tech-queue-col-priority {
   width: 11%;
 }
 
+table.tech-queue--employee col.employee-col-no {
+  width: 14%;
+}
+
+table.tech-queue--employee col.employee-col-problem {
+  width: 46%;
+}
+
+table.tech-queue--employee col.employee-col-status {
+  width: 18%;
+}
+
+table.tech-queue--employee col.employee-col-worker {
+  width: 22%;
+}
+
+table.tech-queue--head col.employee-col-no {
+  width: 12%;
+}
+
+table.tech-queue--head col.employee-col-requester {
+  width: 18%;
+}
+
+table.tech-queue--head col.employee-col-problem {
+  width: 38%;
+}
+
+table.tech-queue--head col.employee-col-status {
+  width: 18%;
+}
+
+table.tech-queue--head col.employee-col-priority {
+  width: 14%;
+}
+
 table.tech-queue tbody tr {
   cursor: pointer;
   border-bottom: 1px solid var(--border);
@@ -1635,12 +1671,12 @@ details.fold[open] > summary::after {
 /* sanad-ticket-priority-reason-rtl-v1 */
 .ticket-priority-reason {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 0;
+  border-radius: 0;
   font-size: 13px;
   line-height: 1.65;
-  color: #fff;
-  background: #2563eb;
+  color: var(--text-muted);
+  background: transparent;
   min-width: 0;
   max-width: 100%;
   white-space: normal;
@@ -1651,6 +1687,11 @@ details.fold[open] > summary::after {
   direction: rtl;
   unicode-bidi: isolate;
   text-align: right;
+}
+
+.ticket-priority-reason b {
+  color: #9f1239;
+  font-weight: 800;
 }
 
 .ticket-meta {
