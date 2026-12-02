@@ -19,6 +19,7 @@ import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { FAULT_TYPES, closeStale, isActive, quickTips, sortTickets, suggestFault, suggestPriority, ticketAction, withinDays } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
+import { Ltr } from '@/lib/bidi'
 
 const supabase = browserSupabase()
 
@@ -637,7 +638,7 @@ export default function EmployeePage() {
           <div style={{ minWidth: 0, flex: 1 }}>
             <h1>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
             <p className="day-greeting" style={{ ...greetingStyle, fontSize: '15px', margin: '4px 0 0' }}>{greeting}، {userName}</p>
-            {employeeNumber && <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed' }}>{employeeNumber}</b></p>}
+            {employeeNumber && <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed' }}>{employeeNumber}</Ltr></p>}
           </div>
         </div>
 

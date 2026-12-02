@@ -27,6 +27,7 @@ import { adminCloseTicket, closeStale, downloadText, isActive, isDelayed, monthK
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
+import { Ltr } from '@/lib/bidi'
 
 const supabase = browserSupabase()
 
@@ -900,8 +901,8 @@ export default function Page() {
                 <div style={{ position: 'absolute', left: 0, top: '45px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', width: '220px', zIndex: 100, padding: '12px' }}>
                   <div style={{ paddingBottom: '10px', borderBottom: `1px solid ${'var(--border)'}`, marginBottom: '8px' }}>
                     <strong style={{ display: 'block', fontSize: '13px', color: 'var(--text)' }}>{adminName}</strong>
-                    {adminNumber && <small style={{ display: 'block', fontSize: '12px', color: '#94a3b8' }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed', fontWeight: 800 }}>{adminNumber}</b></small>}
-                    <small dir="ltr" style={{ color: '#94a3b8', fontSize: '11px', wordBreak: 'break-all' }}>{currentEmail}</small>
+                    {adminNumber && <small style={{ display: 'block', fontSize: '12px', color: '#94a3b8' }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed', fontWeight: 800 }}>{adminNumber}</Ltr></small>}
+                    <Ltr as="small" style={{ display: 'block', color: '#94a3b8', fontSize: '11px', wordBreak: 'break-all' }}>{currentEmail}</Ltr>
                   </div>
                   {allowed('settings') && <button onClick={() => { setShowProfileMenu(false); setActiveTab('الإعدادات'); }} style={{ width: '100%', textAlign: 'right', background: 'transparent', border: 'none', color: 'var(--text)', padding: '8px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px' }}><Settings2 size={14} style={{ display: 'inline', marginLeft: 6 }} /> إعدادات النظام</button>}
                   <button onClick={handleLogout} style={{ width: '100%', textAlign: 'right', background: 'transparent', border: 'none', color: '#ef4444', padding: '8px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}><LogOut size={14} /> تسجيل الخروج</button>
@@ -1185,8 +1186,8 @@ export default function Page() {
                                     <b>{person.full_name}</b>
                                     {isRecentUser(person.created_at) && <span className="user-new-badge">جديد</span>}
                                   </span>
-                                  <small style={{ display: 'block', color: 'var(--text-muted)', fontWeight: 600 }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed', fontWeight: 800 }}>{person.employee_number || '—'}</b></small>
-                                  <small dir="ltr" style={{ color: 'var(--text-muted)' }}>{person.email}</small>
+                                  <small style={{ display: 'block', color: 'var(--text-muted)', fontWeight: 600 }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed', fontWeight: 800 }}>{person.employee_number || '—'}</Ltr></small>
+                                  <Ltr as="small" style={{ color: 'var(--text-muted)' }}>{person.email}</Ltr>
                                 </div>
                               </div>
                             </td>
@@ -1310,7 +1311,7 @@ export default function Page() {
                                 {late && <span style={{ color: '#ef4444' }}>متأخر</span>}
                               </span>
                             </td>
-                            <td><b>{requester?.full_name || 'غير معروف'}</b>{requester?.employee_number && <small style={{ display: 'block', color: 'var(--text-muted)', fontWeight: 600 }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed', fontWeight: 800 }}>{requester.employee_number}</b></small>}</td>
+                            <td><b>{requester?.full_name || 'غير معروف'}</b>{requester?.employee_number && <small style={{ display: 'block', color: 'var(--text-muted)', fontWeight: 600 }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed', fontWeight: 800 }}>{requester.employee_number}</Ltr></small>}</td>
                             <td>{ticket.affected_department || requester?.department || 'غير محدد'}</td>
                             <td>{ticket.fault_type || '—'}</td>
                             <td>{ticket.assigneeName || worker?.full_name || 'بانتظار فني'}</td>
@@ -1341,7 +1342,7 @@ export default function Page() {
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '1rem', fontSize: '13px', alignItems: 'center' }}>
               <StatusBadge status={selectedTicket.status} />
-              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {users.find((person) => person.id === selectedTicket.user_id)?.full_name || 'غير معروف'}{users.find((person) => person.id === selectedTicket.user_id)?.employee_number ? <> · رقم الموظف: <b dir="ltr">{users.find((person) => person.id === selectedTicket.user_id)?.employee_number}</b></> : null}</span>
+              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {users.find((person) => person.id === selectedTicket.user_id)?.full_name || 'غير معروف'}{users.find((person) => person.id === selectedTicket.user_id)?.employee_number ? <> · رقم الموظف: <Ltr as="b">{users.find((person) => person.id === selectedTicket.user_id)?.employee_number}</Ltr></> : null}</span>
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>الفني:</b> {selectedTicket.assigneeName || users.find((person) => person.id === selectedTicket.assigned_to)?.full_name || 'بانتظار فني'}</span>
               {asRating(selectedTicket.rating) !== null && <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>التقييم:</b> {asRating(selectedTicket.rating)}/5</span>}
             </div>

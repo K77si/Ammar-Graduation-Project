@@ -24,6 +24,7 @@ import { loadTicketEvents } from '@/lib/ticket-events'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
+import { Ltr } from '@/lib/bidi'
 
 const supabase = browserSupabase()
 
@@ -587,8 +588,8 @@ export default function TechnicianPage() {
                 <div style={{ position: 'absolute', left: 0, top: '45px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', width: '220px', zIndex: 100, padding: '12px' }}>
                   <div style={{ paddingBottom: '10px', borderBottom: `1px solid ${'var(--border)'}`, marginBottom: '8px' }}>
                     <strong style={{ display: 'block', fontSize: '13px', color: 'var(--text)' }}>{userName}</strong>
-                    {workerNumber && <small style={{ display: 'block', fontSize: '12px', color: '#94a3b8' }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed', fontWeight: 800 }}>{workerNumber}</b></small>}
-                    <small dir="ltr" style={{ color: '#94a3b8', fontSize: '11px', wordBreak: 'break-all' }}>{userEmail}</small>
+                    {workerNumber && <small style={{ display: 'block', fontSize: '12px', color: '#94a3b8' }}>رقم الموظف: <Ltr as="b" style={{ color: '#7c3aed', fontWeight: 800 }}>{workerNumber}</Ltr></small>}
+                    <Ltr as="small" style={{ display: 'block', color: '#94a3b8', fontSize: '11px', wordBreak: 'break-all' }}>{userEmail}</Ltr>
                   </div>
                   <button onClick={handleLogout} style={{ width: '100%', textAlign: 'right', background: 'transparent', border: 'none', color: '#ef4444', padding: '8px', fontSize: '13px', cursor: 'pointer', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}><LogOut size={14} /> تسجيل الخروج</button>
                 </div>
@@ -810,7 +811,7 @@ export default function TechnicianPage() {
               <div>
                 <b>مقدّم البلاغ</b>
                 <span>{raiserName(selectedTicket)}</span>
-                <small>رقم الموظف <b dir="ltr" style={{ color: '#7c3aed' }}>{selectedTicket.user_id ? (staffNumbers[selectedTicket.user_id] || '—') : '—'}</b></small>
+                <small>رقم الموظف <Ltr as="b" style={{ color: '#7c3aed' }}>{selectedTicket.user_id ? (staffNumbers[selectedTicket.user_id] || '—') : '—'}</Ltr></small>
               </div>
               <div>
                 <b>يعمل عليها</b>
