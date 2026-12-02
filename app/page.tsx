@@ -186,6 +186,10 @@ export default function Page() {
   const [departmentList, setDepartmentList] = useState<string[]>([])
   const departmentsSaving = useRef(false)
   const [newDepartmentName, setNewDepartmentName] = useState('')
+  const [editingDepartment, setEditingDepartment] = useState('')
+  const [editDepartmentName, setEditDepartmentName] = useState('')
+  const [renamingDepartment, setRenamingDepartment] = useState(false)
+  const [deleteDepartmentName, setDeleteDepartmentName] = useState('')
   const [ticketEvents, setTicketEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
   const [ticketNotes, setTicketNotes] = useState<Array<{ id: string; author_name: string; body: string; created_at: string }>>([])
   const [sysSettings, setSysSettings] = useState({
@@ -425,7 +429,49 @@ export default function Page() {
       setSettingsMsg(`لا يمكن حذف قسم ${name} لارتباطه بحسابات (العدد: ${members}). انقل أصحابها إلى قسم آخر أولاً.`)
       return
     }
+    if (editingDepartment === name) {
+      setEditingDepartment('')
+      setEditDepartmentName('')
+    }
     void persistDepartments(departmentList.filter((department) => department !== name), `حُذف قسم ${name}، ولن يظهر في قائمة الأقسام.`)
+  }
+
+  const renameDepartment = async () => {
+    const from = editingDepartment
+    const to = editDepartmentName.trim()
+    if (!from || renamingDepartment) return
+    if (!to) {
+      setSettingsMsg('اكتب اسم القسم.')
+      return
+    }
+    if (departmentLabel(to) === from) {
+      setEditingDepartment('')
+      setEditDepartmentName('')
+      return
+    }
+    if (to === TECH_DEPARTMENT || departmentList.some((department) => departmentLabel(department) === departmentLabel(to))) {
+      setSettingsMsg(to === TECH_DEPARTMENT ? 'هذا الاسم محجوز لقسم الدعم التقني.' : `قسم ${to} موجود مسبقاً.`)
+      return
+    }
+    setRenamingDepartment(true)
+    const response = await authFetch('/api/departments', 'PATCH', JSON.stringify({ from, to }))
+    const result = await response.json().catch(() => ({ error: 'تعذر تعديل اسم القسم.' }))
+    setRenamingDepartment(false)
+    if (!response.ok) {
+      setSettingsMsg(result.error || 'تعذر تعديل اسم القسم.')
+      return
+    }
+    const nextName = departmentLabel(to)
+    setDepartmentList((current) => current.map((department) => department === from ? nextName : department))
+    setUsers((current) => current.map((person) => departmentLabel(person.department) === from ? { ...person, department: nextName } : person))
+    setTickets((current) => current.map((ticket) => ({
+      ...ticket,
+      department: departmentLabel(ticket.department) === from ? nextName : ticket.department,
+      affected_department: departmentLabel(ticket.affected_department) === from ? nextName : ticket.affected_department
+    })))
+    setEditingDepartment('')
+    setEditDepartmentName('')
+    setSettingsMsg(`أصبح اسم القسم ${nextName}.`)
   }
 
   const addDepartment = () => {
@@ -961,14 +1007,26 @@ export default function Page() {
                         <div style={{ fontSize: '13px', marginBottom: '6px' }}>الأقسام</div>
                                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
                           {departmentList.map((item) => (
-                            <button key={item} type="button" title={item === TECH_DEPARTMENT ? 'قسم الفنيين، لا يُحذف' : 'حذف القسم'} onClick={() => removeDepartment(item)} style={{ border: '1px solid #c4b5fd', borderRadius: '8px', background: 'transparent', color: 'inherit', padding: '6px 10px', cursor: item === TECH_DEPARTMENT ? 'default' : 'pointer' }}>{item}{item === TECH_DEPARTMENT ? '' : ' ×'}</button>
+                            editingDepartment === item ? (
+                              <form key={item} onSubmit={(event) => { event.preventDefault(); void renameDepartment() }} style={{ display: 'flex', gap: '6px', alignItems: 'center', border: '1px solid #c4b5fd', borderRadius: '8px', padding: '4px' }}>
+                                <input aria-label={`اسم قسم ${item}`} value={editDepartmentName} onChange={(event) => setEditDepartmentName(event.target.value)} autoFocus style={{ background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '6px', padding: '6px 8px', color: 'var(--text)', minWidth: '140px' }} />
+                                <button type="submit" disabled={renamingDepartment} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}>{renamingDepartment ? '...' : 'حفظ'}</button>
+                                <button type="button" onClick={() => { setEditingDepartment(''); setEditDepartmentName('') }} style={{ background: 'transparent', color: 'inherit', border: '1px solid var(--border)', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}>إلغاء</button>
+                              </form>
+                            ) : (
+                              <span key={item} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', border: '1px solid #c4b5fd', borderRadius: '8px', padding: '6px 10px' }}>
+                                {item}
+                                {item !== TECH_DEPARTMENT && <button type="button" onClick={() => { setEditingDepartment(item); setEditDepartmentName(item) }} style={{ background: 'transparent', color: '#7c3aed', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 700 }}>تعديل</button>}
+                                {item !== TECH_DEPARTMENT && <button type="button" aria-label={`حذف ${item}`} title="حذف القسم" onClick={() => setDeleteDepartmentName(item)} style={{ background: 'transparent', color: 'inherit', border: 'none', padding: 0, cursor: 'pointer' }}>×</button>}
+                              </span>
+                            )
                           ))}
                         </div>
                         <div style={{ display: 'flex', gap: '8px' }}>
                           <input aria-label="اسم القسم الجديد" value={newDepartmentName} onChange={(event) => setNewDepartmentName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addDepartment() } }} placeholder="قسم جديد" style={{ flex: 1, background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />
                           <button type="button" onClick={addDepartment} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '0 12px', cursor: 'pointer' }}>إضافة</button>
                         </div>
-                        <small style={{ color: '#94a3b8' }}>يُحفظ القسم مباشرة ويظهر في قائمة القسم. لا يُحذف قسم فيه حسابات.</small>
+                        <small style={{ color: '#94a3b8' }}>يُحفظ القسم مباشرة ويظهر في قائمة القسم. تعديل الاسم يشمل حسابات القسم وبلاغاته. لا يُحذف قسم فيه حسابات، والحذف يطلب تأكيداً.</small>
                       </div>
                     </>
                   )}
@@ -1254,6 +1312,28 @@ export default function Page() {
             <p style={{ color: '#94a3b8', fontSize: '14px', lineHeight: '1.6', margin: '0 0 1rem' }}>إدارة البلاغات والمستخدمين في سند.</p>
             <div style={{ marginBottom: '1.5rem' }}><StatusLegend /></div>
             <button onClick={() => setShowHelpModal(false)} style={{ width: '100%', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px', fontWeight: '600', cursor: 'pointer' }}>إغلاق</button>
+          </div>
+        </div>
+      )}
+
+      {deleteDepartmentName && (
+        <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '420px', color: 'var(--text)' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px' }}>حذف القسم</h3>
+            {users.filter((person) => departmentLabel(person.department) === deleteDepartmentName).length > 0 ? (
+              <>
+                <p style={{ margin: '0 0 16px', lineHeight: 1.7 }}>لا يمكن حذف قسم {deleteDepartmentName}. مرتبط بـ {users.filter((person) => departmentLabel(person.department) === deleteDepartmentName).length} حساب. انقل أصحابها إلى قسم آخر أولاً.</p>
+                <button type="button" onClick={() => setDeleteDepartmentName('')} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>حسناً</button>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: '0 0 16px', lineHeight: 1.7 }}>سيتم حذف قسم {deleteDepartmentName}، ولن يظهر في قائمة الأقسام. هل تريد الحذف؟</p>
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button type="button" onClick={() => setDeleteDepartmentName('')} style={{ background: 'transparent', color: 'inherit', border: '1px solid var(--border)', borderRadius: '8px', padding: '10px 16px', cursor: 'pointer' }}>لا</button>
+                  <button type="button" onClick={() => { const name = deleteDepartmentName; setDeleteDepartmentName(''); removeDepartment(name) }} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>نعم</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
