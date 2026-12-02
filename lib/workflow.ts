@@ -102,10 +102,9 @@ const BUILTIN_TIPS: Record<string, QuickTip> = {
 
 export function quickTips(problem: string, fault: string, faqs: QuickTip[]) {
   const text = problem.trim()
-  if (text.length >= 6) {
-    const ranked = rankSimilar(text, faqs, (item) => `${item.title} ${item.body}`, 2, 0.25)
-    if (ranked.length) return ranked
-  }
+  if (text.length < 6) return []
+  const ranked = rankSimilar(text, faqs, (item) => `${item.title} ${item.body}`, 2, 0.25)
+  if (ranked.length) return ranked
   if (fault && fault !== 'أخرى') {
     const related = faqs.filter((item) => suggestFault(`${item.title} ${item.body}`) === fault)
     if (related.length) return related.slice(0, 2)
