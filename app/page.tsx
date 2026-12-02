@@ -511,7 +511,7 @@ export default function Page() {
   const openTicketsCount = tickets.filter(t => t.status === 'مفتوحة').length
   const progressTicketsCount = tickets.filter(t => t.status === 'قيد المعالجة').length
   const delayedCount = tickets.filter((ticket) => isDelayed(ticket)).length
-  const urgentActive = tickets.filter((ticket) => (ticket.priority === 'عاجل' || ticket.is_outage) && isActive(ticket.status)).length
+  const urgentOverview = sortTickets(tickets.filter((ticket) => (ticket.priority === 'عاجل' || ticket.is_outage) && isActive(ticket.status)))
   useEffect(() => {
     if (!accessReady || !adminId) return
     if (sysSettings.email_alerts === false) {
@@ -919,9 +919,9 @@ export default function Page() {
               <p>{activeTab === 'اسأل سند' ? 'اسأل عن البلاغات والحسابات، أو اطلب إنشاء مستخدم وتعديله.' : activeTab === 'التحليلات' ? 'سرعة الاستلام والحل، وأداء الفنيين، وعدد البلاغات.' : activeTab === 'الإعدادات' ? 'إعدادات النظام، والحلول السريعة، والردود الجاهزة، والأمان.' : 'متابعة البلاغات والحسابات.'}</p>
             </div>
             {(activeTab === 'نظرة عامة' || activeTab === 'المستخدمون' || activeTab === 'الاعتمادات') && (
-              <div style={{ display: 'flex', gap: '10px' }}>
-                {allowed('users') && <button className="primary-btn" onClick={() => { resetGrant(); setModalError(''); setShowAddModal(true) }}><UserPlus size={16} /> إضافة مستخدم</button>}
-                {allowed('users') && <button className="primary-btn" onClick={() => setShowImportModal(true)}><FileSpreadsheet size={16} /> استيراد من إكسل</button>}
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => { resetGrant(); setModalError(''); setShowAddModal(true) }}><UserPlus size={16} /> إضافة مستخدم</button>}
+                {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => setShowImportModal(true)}><FileSpreadsheet size={16} /> استيراد من إكسل</button>}
                 <button className="primary-btn" onClick={() => fetchAllData()} disabled={isRefreshing} style={{ background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'جاري التحديث...' : 'تحديث البيانات'}
                 </button>
@@ -950,28 +950,66 @@ export default function Page() {
                 <Stat icon={<Users />} label="المستخدمون المعتمدون" value={approvedCount.toString()} sub="يمكنهم الدخول" onClick={() => { setApprovedOnly(true); setActiveTab('المستخدمون'); setMenu(false) }} />
                 <Stat icon={<Check />} label="إجمالي البلاغات" value={totalTickets.toString()} sub="كل البلاغات المسجلة" onClick={() => { setTicketStatus('الكل'); setActiveTab('البلاغات'); setMenu(false) }} />
               </div>
-              <div className="dashboard-grid">
-                <section className="panel copilot">
-                  <PanelHeader icon={<FileKey2 />} title="حسابات بانتظار الاعتماد" action="" />
-                  <div className="suggestion">
-                    <div className="suggestion-icon"><AlertTriangle /></div>
-                    <div><b>قبل أن يدخل الحساب</b><p>{pendingCount > 0 ? `عدد الحسابات التي لا تستطيع الدخول قبل الاعتماد: ${pendingCount}.` : 'لا توجد حسابات بانتظار الاعتماد.'}</p>{allowed('approvals') && pendingCount > 0 && <button className="text-btn" onClick={() => setActiveTab('الاعتمادات')}>مراجعة الطلبات المعلقة <ArrowDownLeft /></button>}</div>
-                  </div>
-                </section>
-                {allowed('tickets') && (
-                  <section className="panel copilot">
-                    <PanelHeader icon={<AlertTriangle />} title="ما يحتاج تدخلك" action="" />
-                    <div className="suggestion">
-                      <div className="suggestion-icon" style={{ color: delayedCount > 0 ? '#ef4444' : undefined }}><AlertTriangle /></div>
-                      <div><b>بلاغات متأخرة</b><p>{delayedCount > 0 ? `عدد البلاغات المفتوحة منذ أكثر من يوم دون فني: ${delayedCount}. عيّن لها فنيين.` : 'لا توجد بلاغات متأخرة.'}</p>{delayedCount > 0 && <button className="text-btn" onClick={() => { setTicketStatus('متأخرة'); setActiveTab('البلاغات') }}>عرض المتأخرة <ArrowDownLeft /></button>}</div>
+              {delayedCount === 0 && pendingCount === 0 && urgentOverview.length === 0 ? (
+                <p className="admin-overview-quiet">لا شيء يحتاج تدخلك الآن.</p>
+              ) : (
+                <>
+                  {allowed('tickets') && urgentOverview.length > 0 && (
+                    <section className="panel users-panel">
+                      <PanelHeader icon={<AlertTriangle />} title="بلاغات عاجلة غير منتهية" action="" />
+                      <div className="table-scroll">
+                        <table className="tech-queue">
+                          <thead>
+                            <tr>
+                              <th>رقم البلاغ</th>
+                              <th>المشكلة</th>
+                              <th>القسم</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {urgentOverview.map((ticket) => {
+                              const requester = users.find((person) => person.id === ticket.user_id)
+                              const dept = departmentLabel(ticket.affected_department || ticket.department || requester?.department)
+                              return (
+                                <tr key={ticket.id} onClick={() => { void openAdminTicket(ticket) }} style={{ cursor: 'pointer' }}>
+                                  <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
+                                  <td className="tech-queue-problem-cell">
+                                    <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                                    {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">تعطل قسم</span>}
+                                  </td>
+                                  <td>{dept}</td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+                  {(pendingCount > 0 || (allowed('tickets') && delayedCount > 0)) && (
+                    <div className="dashboard-grid">
+                      {pendingCount > 0 && (
+                        <section className="panel copilot">
+                          <PanelHeader icon={<FileKey2 />} title="حسابات بانتظار الاعتماد" action="" />
+                          <div className="suggestion">
+                            <div className="suggestion-icon"><AlertTriangle /></div>
+                            <div><b>قبل أن يدخل الحساب</b><p>{`عدد الحسابات التي لا تستطيع الدخول قبل الاعتماد: ${pendingCount}.`}</p>{allowed('approvals') && <button className="text-btn" onClick={() => setActiveTab('الاعتمادات')}>مراجعة الطلبات المعلقة <ArrowDownLeft /></button>}</div>
+                          </div>
+                        </section>
+                      )}
+                      {allowed('tickets') && delayedCount > 0 && (
+                        <section className="panel copilot">
+                          <PanelHeader icon={<AlertTriangle />} title="بلاغات متأخرة" action="" />
+                          <div className="suggestion">
+                            <div className="suggestion-icon" style={{ color: '#ef4444' }}><AlertTriangle /></div>
+                            <div><b>مفتوحة منذ أكثر من يوم دون فني</b><p>{`عدد البلاغات: ${delayedCount}. عيّن لها فنيين.`}</p><button className="text-btn" onClick={() => { setTicketStatus('متأخرة'); setActiveTab('البلاغات') }}>عرض المتأخرة <ArrowDownLeft /></button></div>
+                          </div>
+                        </section>
+                      )}
                     </div>
-                    <div className="suggestion">
-                      <div className="suggestion-icon"><Ticket /></div>
-                      <div><b>البلاغات العاجلة وبلاغات تعطل الأقسام</b><p>{urgentActive > 0 ? `عدد البلاغات العاجلة غير المنتهية: ${urgentActive}.` : 'لا توجد بلاغات عاجلة نشطة.'}</p>{urgentActive > 0 && <button className="text-btn" onClick={() => { setTicketStatus('الكل'); setActiveTab('البلاغات') }}>فتح البلاغات <ArrowDownLeft /></button>}</div>
-                    </div>
-                  </section>
-                )}
-              </div>
+                  )}
+                </>
+              )}
             </>
           )}
 
@@ -1566,7 +1604,7 @@ function PanelHeader({ icon, title, action }: { icon: React.ReactNode; title: st
   return <div className="panel-header"><div className="panel-title"><span>{icon}</span><h2>{title}</h2></div>{action && <button className="panel-action">{action}<ChevronDown /></button>}</div>
 }
 function Stat({ icon, label, value, sub, onClick }: { icon: React.ReactNode; label: string; value: string; sub: string; onClick: () => void }) {
-  return <button type="button" className="stat-card" onClick={onClick}><div className="stat-icon">{icon}</div><span className="stat-delta up">{sub}</span><small>{label}</small><strong>{value}</strong><span className="stat-caption">اضغط لفتح القائمة</span></button>
+  return <button type="button" className="stat-card" onClick={onClick} aria-label={`${label}: ${value}. ${sub}`}><div className="stat-icon">{icon}</div><span className="stat-delta up">{sub}</span><small>{label}</small><strong>{value}</strong></button>
 }
 
 function ProgressBar({ label, count, total, color }: { label: string, count: number, total: number, color: string }) {

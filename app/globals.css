@@ -2766,6 +2766,17 @@ details.fold[open] > summary::after {
   gap: 1.5rem;
 }
 
+.admin-overview-quiet {
+  margin: 0;
+  padding: 1rem 1.2rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
