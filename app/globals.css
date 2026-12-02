@@ -829,11 +829,9 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 
 .employee-portal-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'brand toolbar'
-    'actions actions';
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'brand actions toolbar';
+  align-items: end;
   gap: 18px 20px;
   padding: 1.75rem 0 1.5rem;
   border-bottom: 1px solid var(--border);
