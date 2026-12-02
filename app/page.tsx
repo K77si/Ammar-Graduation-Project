@@ -22,7 +22,7 @@ import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { rememberNotices } from '@/lib/seen-notices'
-import { closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, ticketAction, ticketsToCsv } from '@/lib/workflow'
+import { closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, staffTicketAction, ticketAction, ticketsToCsv } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
@@ -1353,7 +1353,9 @@ export default function Page() {
               busy={ticketActionBusy}
               onRun={async (action, payload) => {
                 setTicketActionBusy(true)
-                const result = await ticketAction(supabase, selectedTicket.id, action, payload)
+                const result = action === 'status'
+                  ? await staffTicketAction(supabase, selectedTicket.id, adminName, action, payload)
+                  : await ticketAction(supabase, selectedTicket.id, action, payload)
                 setTicketActionBusy(false)
                 if (result.error) { setTicketActionMsg(result.error); return }
                 await fetchAllData(true)

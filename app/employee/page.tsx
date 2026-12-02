@@ -49,11 +49,31 @@ interface TicketItem {
   closed_at?: string | null
 }
 
+type EmpNoticeKind = 'wait' | 'done' | 'reply' | 'opened' | 'outage' | 'open' | 'rating' | 'info'
+
 interface NotificationItem {
   id: string
   message: string
   created_at: string
   read: boolean
+  ticketId?: string
+  kind: EmpNoticeKind
+}
+
+function ticketIdFromNoticeId(id: string) {
+  const match = id.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-/)
+  return match?.[1]
+}
+
+function empNoticeKindLabel(kind: EmpNoticeKind) {
+  if (kind === 'wait') return 'بانتظار ردك'
+  if (kind === 'done') return 'إنجاز'
+  if (kind === 'reply') return 'رد فني'
+  if (kind === 'opened') return 'بلاغ جديد'
+  if (kind === 'outage') return 'تعطل'
+  if (kind === 'open') return 'متابعة'
+  if (kind === 'rating') return 'تقييم'
+  return 'تنبيه'
 }
 
 export default function EmployeePage() {
@@ -216,7 +236,9 @@ export default function EmployeePage() {
               id: `${ticket.id}-opened`,
               message: `تم تسجيل ${kind} ${no} وإحالته إلى الدعم التقني.`,
               created_at: ticket.created_at,
-              read: false
+              read: false,
+              ticketId: ticket.id,
+              kind: 'opened'
             })
           }
           const message = ticket.status === 'بانتظار الموظف'
@@ -231,7 +253,9 @@ export default function EmployeePage() {
             id: `${ticket.id}-${ticket.status}`,
             message,
             created_at: ticket.resolved_at || ticket.closed_at || ticket.created_at,
-            read: false
+            read: false,
+            ticketId: ticket.id,
+            kind: ticket.status === 'بانتظار الموظف' ? 'wait' : ticket.status === 'منجزة' ? 'done' : 'info'
           })
           return
         }
@@ -241,28 +265,36 @@ export default function EmployeePage() {
             id: `${ticket.id}-dept-wait`,
             message: `البلاغ ${no} بانتظار رد موظف القسم.`,
             created_at: ticket.created_at,
-            read: false
+            read: false,
+            ticketId: ticket.id,
+            kind: 'wait'
           })
         } else if (ticket.status === 'منجزة' && withinDays(ticket.resolved_at || ticket.closed_at, 1)) {
           notices.push({
             id: `${ticket.id}-dept-done`,
             message: `أُنجز بلاغ القسم ${no}.`,
             created_at: ticket.resolved_at || ticket.closed_at || ticket.created_at,
-            read: false
+            read: false,
+            ticketId: ticket.id,
+            kind: 'done'
           })
         } else if (ticket.is_outage && (ticket.status === 'مفتوحة' || ticket.status === 'قيد المعالجة')) {
           notices.push({
             id: `${ticket.id}-dept-outage`,
             message: `تعطل في قسمك: البلاغ ${no}.`,
             created_at: ticket.created_at,
-            read: false
+            read: false,
+            ticketId: ticket.id,
+            kind: 'outage'
           })
         } else if (ticket.status === 'مفتوحة' || ticket.status === 'قيد المعالجة') {
           notices.push({
             id: `${ticket.id}-dept-open`,
             message: ticket.status === 'مفتوحة' ? `بلاغ في قسمك ${no} بانتظار فني.` : `بلاغ قسمك ${no} قيد المعالجة.`,
             created_at: ticket.created_at,
-            read: false
+            read: false,
+            ticketId: ticket.id,
+            kind: 'open'
           })
         }
       })
@@ -282,7 +314,9 @@ export default function EmployeePage() {
             id: reply.id,
             message: `رد جديد على البلاغ ${formatTicketNo(ticket?.ticket_number)} من ${reply.sender_name}.`,
             created_at: reply.created_at,
-            read: false
+            read: false,
+            ticketId: ticket?.id,
+            kind: 'reply'
           })
         })
         seenReplyIds.current = nextReplies
@@ -597,43 +631,65 @@ export default function EmployeePage() {
       )}
 
       {/* رأس الصفحة */}
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '1.5rem 0', borderBottom: `1px solid ${'var(--border)'}`, position: 'relative', zIndex: 50 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 280px', minWidth: 0 }}>
-          <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center' }}><SanadMark size={36} /></div>
+      <header className="employee-portal-header">
+        <div className="employee-portal-brand">
+          <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center', flexShrink: 0 }}><SanadMark size={36} /></div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="employee-portal-title-row">
-              <h1 style={{ fontSize: '18px', margin: 0, color: 'var(--text)' }}>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
-              <div className="employee-portal-title-actions">
-                {isHead && (
-                  <button type="button" onClick={() => openNewTicket(true)} className="employee-portal-outage-btn">الإبلاغ عن تعطل القسم</button>
-                )}
-                <button type="button" onClick={() => openNewTicket(false)} className="employee-portal-new-btn">
-                  <PlusCircle size={16} aria-hidden="true" /> تقديم بلاغ جديد
-                </button>
-              </div>
-            </div>
-            <p className="day-greeting" style={{ ...greetingStyle, fontSize: '15px' }}>{greeting}، {userName}</p>
+            <h1>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
+            <p className="day-greeting" style={{ ...greetingStyle, fontSize: '15px', margin: '4px 0 0' }}>{greeting}، {userName}</p>
             {employeeNumber && <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed' }}>{employeeNumber}</b></p>}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="employee-portal-quick-actions">
+          {isHead && (
+            <button type="button" onClick={() => openNewTicket(true)} className="employee-portal-outage-btn">الإبلاغ عن تعطل القسم</button>
+          )}
+          <button type="button" onClick={() => openNewTicket(false)} className="employee-portal-new-btn">
+            <PlusCircle size={16} aria-hidden="true" /> تقديم بلاغ جديد
+          </button>
+        </div>
+
+        <div className="employee-portal-toolbar">
           <div ref={notifMenuRef} style={{ position: 'relative' }}>
             <button onClick={() => { const next = !showNotifMenu; if (next) { notifications.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notifications.map((item) => item.id)); setNoticeUnread(false) } setShowNotifMenu(next) }} aria-label="التنبيهات" title="التنبيهات" style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '10px', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text)', position: 'relative' }}>
               <Bell size={18} />
               {noticeUnread && <span style={{ position: 'absolute', top: 8, right: 8, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }}></span>}
             </button>
             {showNotifMenu && (
-              <div style={{ position: 'absolute', left: 0, top: '48px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', width: '280px', boxShadow: '0 10px 25px rgba(0,0,0,0.3)', zIndex: 1000, padding: '12px' }}>
-                <strong style={{ display: 'block', fontSize: '13px', marginBottom: '8px', color: 'var(--text)' }}>الإشعارات والتنبيهات</strong>
+              <div className="employee-alerts-menu">
+                <strong>الإشعارات والتنبيهات</strong>
                 <DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />
                 {notifications.length === 0 ? (
-                  <div style={{ fontSize: '12px', padding: '8px', color: '#94a3b8' }}>{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</div>
-                ) : notifications.map(n => (
-                  <div key={n.id} style={{ fontSize: '12px', padding: '8px', background: 'var(--field)', borderRadius: '6px', color: 'var(--text)', marginBottom: '6px' }}>
-                    {n.message}
-                  </div>
-                ))}
+                  <p className="alerts-empty" style={{ fontSize: '12px', margin: 0, color: '#94a3b8' }}>{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</p>
+                ) : notifications.map((n) => {
+                  const ticketId = n.ticketId || ticketIdFromNoticeId(n.id)
+                  const ticket = ticketId ? tickets.find((item) => item.id === ticketId) : undefined
+                  const ticketNo = ticket ? formatTicketNo(ticket.ticket_number) : (n.message.match(/#\d+/)?.[0] || '')
+                  if (!ticket) {
+                    return (
+                      <p key={n.id} className="tech-notice-static">
+                        <span className={`tech-notice-tag tech-notice-tag--${n.kind}`}>{empNoticeKindLabel(n.kind)}</span>
+                        <span className="tech-notice-text">{n.message}</span>
+                      </p>
+                    )
+                  }
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`tech-notice-item tech-notice-item--${n.kind}`}
+                      onClick={() => {
+                        setShowNotifMenu(false)
+                        void openTicket(ticket)
+                      }}
+                    >
+                      <span className={`tech-notice-tag tech-notice-tag--${n.kind}`}>{empNoticeKindLabel(n.kind)}</span>
+                      {ticketNo && ticketNo !== '—' ? <span className="tech-notice-no" dir="ltr">{ticketNo}</span> : null}
+                      <span className="tech-notice-text">{n.message}</span>
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>
@@ -641,7 +697,7 @@ export default function EmployeePage() {
           <button onClick={toggle} aria-label="تبديل المظهر" title="تبديل المظهر" style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '10px', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text)' }}>
             {dark ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          
+
           <button onClick={handleLogout} style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: 'none', borderRadius: '10px', padding: '10px 16px', fontSize: '13px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
             <LogOut size={16} /> خروج
           </button>

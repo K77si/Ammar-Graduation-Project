@@ -141,6 +141,26 @@ export async function ticketAction(
   return { data, error: error?.message || '' }
 }
 
+export async function staffTicketAction(
+  supabase: SupabaseClient,
+  ticketId: string,
+  senderName: string,
+  action: string,
+  payload: Record<string, string> = {}
+) {
+  const result = await ticketAction(supabase, ticketId, action, payload)
+  if (result.error) return result
+  if (action === 'status' && payload.status === 'بانتظار الموظف') {
+    const body = (payload.body || '').trim()
+    if (body) {
+      const { sendTicketReply } = await import('@/lib/ticket-thread')
+      const reply = await sendTicketReply(supabase, ticketId, senderName, body)
+      if (reply.error) return { data: result.data, error: reply.error }
+    }
+  }
+  return result
+}
+
 export async function closeStale(supabase: SupabaseClient) {
   await supabase.rpc('close_stale_tickets')
 }

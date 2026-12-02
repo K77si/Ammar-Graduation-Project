@@ -37,6 +37,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const [assignee, setAssignee] = useState('')
   const [fault, setFault] = useState(ticket.fault_type || 'أخرى')
   const [urgentReason, setUrgentReason] = useState('')
+  const [employeeAsk, setEmployeeAsk] = useState('')
 
   const place = unpackSitePlace(ticket.site_place)
   const owner = ticket.user_id === userId
@@ -130,10 +131,28 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
               {ticket.status !== 'منجزة' && (
                 <textarea value={resolution} onChange={(event) => setResolution(event.target.value)} rows={2} placeholder="الحل (مطلوب قبل الإنجاز)" aria-label="الحل" style={{ ...field, width: '100%' }} />
               )}
+              {ticket.status === 'قيد المعالجة' && (
+                <textarea value={employeeAsk} onChange={(event) => setEmployeeAsk(event.target.value)} rows={2} placeholder="المعلومة أو السؤال المطلوب من الموظف" aria-label="سؤال للموظف" style={{ ...field, width: '100%' }} />
+              )}
+              {ticket.status !== 'منجزة' && resolution.trim().length >= 3 && (
+                <p className="ticket-resolve-hint" style={muted}>يُغلق تلقائياً بعد 3 أيام إن لم يؤكد الموظف الإنجاز أو يُغلق البلاغ بنفسه.</p>
+              )}
               <Row>
                 {ticket.status === 'بانتظار الموظف' && <button type="button" disabled={busy} onClick={() => onRun('status', { status: 'قيد المعالجة' })} style={ghostBtn}>إعادة إلى المعالجة</button>}
-                {ticket.status === 'قيد المعالجة' && <button type="button" disabled={busy} onClick={() => onRun('status', { status: 'بانتظار الموظف' })} style={ghostBtn}>طلب معلومة من الموظف</button>}
-                {ticket.status !== 'منجزة' && <button type="button" disabled={busy || resolution.trim().length < 3} onClick={() => onRun('status', { status: 'منجزة', resolution })} style={primaryBtn}>تم الإنجاز</button>}
+                {ticket.status === 'قيد المعالجة' && (
+                  <button
+                    type="button"
+                    disabled={busy || !employeeAsk.trim()}
+                    onClick={async () => {
+                      await onRun('status', { status: 'بانتظار الموظف', body: employeeAsk.trim() })
+                      setEmployeeAsk('')
+                    }}
+                    style={ghostBtn}
+                  >
+                    بانتظار الموظف
+                  </button>
+                )}
+                {ticket.status !== 'منجزة' && <button type="button" disabled={busy || resolution.trim().length < 3} onClick={() => onRun('status', { status: 'منجزة', resolution })} style={primaryBtn}>منجزة</button>}
                 {ticket.status === 'منجزة' && <button type="button" disabled={busy} onClick={() => onRun('status', { status: 'قيد المعالجة' })} style={ghostBtn}>إعادة إلى المعالجة</button>}
                 {ticket.status !== 'منجزة' && <button type="button" disabled={busy} onClick={() => onRun('status', { status: 'مفتوحة' })} style={ghostBtn}>إعادة إلى قائمة الانتظار</button>}
               </Row>

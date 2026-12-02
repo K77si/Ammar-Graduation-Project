@@ -758,18 +758,93 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   white-space: nowrap;
 }
 
-.employee-portal-title-row {
+.employee-portal-header {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 50;
 }
 
-.employee-portal-title-actions {
+.employee-portal-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.employee-portal-brand h1 {
+  font-size: 18px;
+  margin: 0;
+  color: var(--text);
+}
+
+.employee-portal-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+}
+
+.employee-portal-toolbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .employee-portal-quick-actions {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+
+.employee-alerts-menu {
+  position: absolute;
+  left: 0;
+  top: 48px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: min(300px, 92vw);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+  z-index: 1000;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.employee-alerts-menu > strong {
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--text);
+}
+
+.tech-notice-item--wait {
+  border-inline-start: 3px solid #9333ea;
+}
+
+.tech-notice-item--done {
+  border-inline-start: 3px solid #10b981;
+}
+
+.tech-notice-item--opened {
+  border-inline-start: 3px solid #6366f1;
+}
+
+.ticket-resolve-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
 
 .employee-portal-new-btn,

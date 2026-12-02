@@ -14,7 +14,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { statusLabel, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
-import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, isDelayed, sortTickets, ticketAction } from '@/lib/workflow'
+import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, isDelayed, sortTickets, staffTicketAction, ticketAction } from '@/lib/workflow'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { rankSimilar } from '@/lib/similar'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
@@ -367,7 +367,7 @@ export default function TechnicianPage() {
     setActionMsg('')
     const [history, privateNotes, thread] = await Promise.all([
       loadTicketEvents(supabase, ticket.id),
-      supabase.from('ticket_notes').select('id, author_name, body, audience, created_at').eq('ticket_id', ticket.id).order('created_at', { ascending: true }),
+      supabase.from('ticket_notes').select('id, author_name, body, created_at').eq('ticket_id', ticket.id).order('created_at', { ascending: true }),
       loadTicketThread(supabase, ticket.id)
     ])
     setEvents(history)
@@ -379,7 +379,9 @@ export default function TechnicianPage() {
   const runTicket = async (action: string, payload: Record<string, string> = {}) => {
     if (!selectedTicket) return
     setSavingStatus(true)
-    const result = await ticketAction(supabase, selectedTicket.id, action, payload)
+    const result = action === 'status'
+      ? await staffTicketAction(supabase, selectedTicket.id, userName, action, payload)
+      : await ticketAction(supabase, selectedTicket.id, action, payload)
     setSavingStatus(false)
     if (result.error) { setActionMsg(result.error); return }
     const { data: fresh } = await supabase.from('tickets').select('*').eq('id', selectedTicket.id).maybeSingle()
