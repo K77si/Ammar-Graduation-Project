@@ -1550,6 +1550,27 @@ details.fold[open] > summary::after {
   font-size: 12px;
 }
 
+/* sanad-ticket-priority-reason-rtl-v1 */
+.ticket-priority-reason {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #fff;
+  background: #2563eb;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+}
+
 .ticket-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;

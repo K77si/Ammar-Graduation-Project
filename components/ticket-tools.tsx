@@ -84,7 +84,11 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
         {ticket.device_number && <Chip label="الجهاز" value={ticket.device_number} />}
         {delayed && <Chip label="تنبيه" value="مضى عليه أكثر من يوم دون أن يستلمه فني" tone="danger" />}
       </div>
-      {ticket.priority === 'عاجل' && ticket.priority_reason && <p style={muted}>سبب الأهمية: {ticket.priority_reason}</p>}
+      {ticket.priority === 'عاجل' && ticket.priority_reason && (
+        <p className="ticket-priority-reason" dir="rtl">
+          سبب الأهمية: {ticket.priority_reason}
+        </p>
+      )}
       {ticket.resolution && <p style={{ margin: 0, fontSize: '13px' }}><b>{ticket.status === 'منجزة' || ticket.status === 'مغلقة' ? 'الحل:' : 'الحل السابق (قبل إعادة الفتح):'}</b> {ticket.resolution}</p>}
       {ticket.cancel_reason && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب الإلغاء:</b> {ticket.cancel_reason}</p>}
       {ticket.rating_reason && (actor === 'admin' || (actor === 'technician' && showRating)) && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب التقييم:</b> {ticket.rating_reason}</p>}
