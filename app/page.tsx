@@ -28,6 +28,13 @@ import { useTheme } from '@/lib/theme'
 
 const supabase = browserSupabase()
 
+function exportDay(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  return Number.isNaN(date.getTime()) ? null : date.getTime()
+}
+
 interface UserProfile {
   id: string
   full_name: string
@@ -113,7 +120,8 @@ export default function Page() {
   const [ticketQuery, setTicketQuery] = useState('')
   const [ticketNoQuery, setTicketNoQuery] = useState('')
   const [ticketStatus, setTicketStatus] = useState<'الكل' | 'مفتوحة' | 'متأخرة' | 'قيد المعالجة' | 'بانتظار الموظف' | 'المنجزة والمغلقة' | 'ملغاة'>('الكل')
-  const [exportMonth, setExportMonth] = useState('')
+  const [exportFrom, setExportFrom] = useState('')
+  const [exportTo, setExportTo] = useState('')
   const [ticketActionMsg, setTicketActionMsg] = useState('')
   const [ticketActionBusy, setTicketActionBusy] = useState(false)
   const [settingsMsg, setSettingsMsg] = useState('')
@@ -1161,15 +1169,35 @@ export default function Page() {
                   <button key={item} type="button" onClick={() => setTicketStatus(item)} className={ticketStatus === item ? 'tab-active' : ''}>{item}{item === 'متأخرة' && delayedCount > 0 ? ` (${delayedCount})` : ''}</button>
                 ))}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '0 0 12px', fontSize: '13px' }}>
-                <span>تصدير بلاغات شهر:</span>
-                <input aria-label="شهر التصدير" type="month" value={exportMonth} onChange={(event) => setExportMonth(event.target.value)} style={{ background: 'var(--field)', color: 'inherit', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '6px 8px' }} />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap', margin: '0 0 12px', fontSize: '13px' }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--text-muted)', fontWeight: 700 }}>
+                  من
+                  <input aria-label="بداية فترة التصدير" type="date" value={exportFrom} max={exportTo || undefined} onChange={(event) => setExportFrom(event.target.value)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 8px' }} />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--text-muted)', fontWeight: 700 }}>
+                  إلى
+                  <input aria-label="نهاية فترة التصدير" type="date" value={exportTo} min={exportFrom || undefined} onChange={(event) => setExportTo(event.target.value)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 8px' }} />
+                </label>
                 <button type="button" className="secondary-btn" onClick={() => {
-                  const month = exportMonth || monthKey(new Date().toISOString())
-                  const rows = tickets.filter((ticket) => monthKey(ticket.created_at) === month)
-                  if (rows.length === 0) { setTicketActionMsg(`لا توجد بلاغات في ${month}.`); return }
-                  setTicketActionMsg(`تم تصدير بلاغات ${month}، وعددها ${rows.length}.`)
-                  downloadText(`sanad-tickets-${month}.csv`, ticketsToCsv(rows.map((ticket) => {
+                  const start = exportDay(exportFrom)
+                  const end = exportDay(exportTo)
+                  let rows = tickets
+                  let label = monthKey(new Date().toISOString())
+                  if (exportFrom || exportTo) {
+                    if (start === null || end === null) { setTicketActionMsg('اختر تاريخ البداية وتاريخ النهاية.'); return }
+                    const from = Math.min(start, end)
+                    const to = Math.max(start, end) + 86400000 - 1
+                    rows = tickets.filter((ticket) => {
+                      const opened = new Date(ticket.created_at || '').getTime()
+                      return !Number.isNaN(opened) && opened >= from && opened <= to
+                    })
+                    label = `${exportFrom}-${exportTo}`
+                  } else {
+                    rows = tickets.filter((ticket) => monthKey(ticket.created_at) === label)
+                  }
+                  if (rows.length === 0) { setTicketActionMsg(`لا توجد بلاغات في ${label}.`); return }
+                  setTicketActionMsg(`تم تصدير بلاغات ${label}، وعددها ${rows.length}.`)
+                  downloadText(`sanad-tickets-${label}.csv`, ticketsToCsv(rows.map((ticket) => {
                     const requester = users.find((person) => person.id === ticket.user_id)
                     return {
                       ...ticket,
@@ -1180,7 +1208,7 @@ export default function Page() {
                     }
                   })))
                 }}>تصدير CSV</button>
-                {!exportMonth && <small style={{ color: '#94a3b8' }}>إذا لم تختر شهراً فسيُصدَّر الشهر الحالي.</small>}
+                {!exportFrom && !exportTo && <small style={{ color: '#94a3b8' }}>إذا لم تختر التاريخين فسيُصدَّر الشهر الحالي.</small>}
                 {ticketActionMsg && !selectedTicket && <small style={{ color: '#64748b' }}>{ticketActionMsg}</small>}
               </div>
               {loading ? (
