@@ -56,6 +56,11 @@ export function canReopen(ticket: WorkflowTicket) {
   return withinDays(ticket.resolved_at || ticket.closed_at || ticket.created_at, 7)
 }
 
+export function suggestPriority(text: string): (typeof PRIORITIES)[number] {
+  if (/توقف(?:ت|نا)?\s+(?:عن\s+)?(?:العمل|الشغل)|العمل\s+متوقف|الشغل\s+(?:واقف|متوقف)|العمل\s+واقف|لا\s+أستطيع\s+العمل|لا\s+استطيع\s+العمل|ما\s+أقدر\s+أشتغل|ما\s+اقدر\s+اشتغل|متوقف\s+تماماً|عطل\s+كامل/.test(text)) return 'عاجل'
+  return 'عادي'
+}
+
 export function suggestFault(text: string): (typeof FAULT_TYPES)[number] | '' {
   if (/طابع|طبع|حبر|ورق/.test(text)) return 'طابعة'
   if (/شبك|نت|انترنت|إنترنت|واي|wifi|اتصال/i.test(text)) return 'شبكة'

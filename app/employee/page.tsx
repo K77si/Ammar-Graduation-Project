@@ -17,7 +17,7 @@ import { loadTicketEvents } from '@/lib/ticket-events'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
-import { FAULT_TYPES, closeStale, isActive, quickTips, sortTickets, suggestFault, ticketAction, withinDays } from '@/lib/workflow'
+import { FAULT_TYPES, closeStale, isActive, quickTips, sortTickets, suggestFault, suggestPriority, ticketAction, withinDays } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 
 const supabase = browserSupabase()
@@ -481,7 +481,10 @@ export default function EmployeePage() {
     resetNewTicket()
     setOutageMode(outage)
     if (outage) setFaultType('شبكة')
-    if (seedTitle) setTitle(seedTitle)
+    if (seedTitle) {
+      setTitle(seedTitle)
+      if (!outage) setPriority(suggestPriority(seedTitle))
+    }
     if ((FAULT_TYPES as readonly string[]).includes(seedFault)) {
       setFaultType(seedFault as (typeof FAULT_TYPES)[number])
       setFaultTouched(true)
@@ -491,6 +494,11 @@ export default function EmployeePage() {
 
   const describeProblem = (value: string) => {
     setTitle(value)
+    if (!outageMode) {
+      const next = suggestPriority(value)
+      setPriority(next)
+      if (next !== 'عاجل') setPriorityReason('')
+    }
     if (!autoAssign || faultTouched || outageMode) return
     const suggested = suggestFault(value)
     if (suggested) setFaultType(suggested)
@@ -838,12 +846,9 @@ export default function EmployeePage() {
                 )}
               </div>
               {!outageMode && <div>
-                <label htmlFor="new-ticket-priority" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>الأهمية</label>
-                <select id="new-ticket-priority" value={priority} onChange={(event) => setPriority(event.target.value as 'عادي' | 'عاجل')} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }}>
-                  <option value="عادي">عادي</option>
-                  <option value="عاجل">عاجل (العمل متوقف)</option>
-                </select>
-                <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>«عاجل» فقط إذا توقف عملك.</small>
+                <span style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>الأهمية</span>
+                <div style={{ background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)', fontWeight: 700 }}>{priority}</div>
+                <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.7 }}>يحدّد سند الأهمية من وصف المشكلة. يُصنَّف البلاغ عاجلاً إذا كان العمل متوقفاً، وعادياً إذا كان العمل مستمراً.</small>
               </div>}
               {(outageMode || priority === 'عاجل') && <input value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />}
               <details className="fold" style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px' }}>
