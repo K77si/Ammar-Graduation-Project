@@ -59,17 +59,19 @@ const MENUS: Record<Persona, Chip[]> = {
     { group: 'حسابات', need: 'users', label: 'إنشاء حساب', question: 'إنشاء حساب' },
     { group: 'حسابات', need: 'reset_password', label: 'تغيير كلمة المرور', question: 'تغيير كلمة المرور' },
     { group: 'حسابات', need: 'approvals', label: 'بانتظار الاعتماد', question: 'حسابات بانتظار الاعتماد' },
+    { group: 'حسابات', need: 'users', label: 'بيانات ناقصة', question: 'حسابات بياناتها ناقصة' },
     { group: 'حسابات', need: 'approvals', label: 'تعطيل حساب', question: 'تعطيل حساب' },
     { group: 'حسابات', need: 'delete_users', label: 'حذف حساب', question: 'حذف حساب' },
     { group: 'حسابات', need: 'users', label: 'نقل لقسم', question: 'انقل حساب' },
     { group: 'حسابات', need: 'users', label: 'تغيير الدور', question: 'غيّر دور' },
     { group: 'حسابات', need: 'settings', label: 'إضافة قسم', question: 'أضف قسم' },
     { group: 'بلاغات', need: 'tickets', label: 'تقرير اليوم', question: 'تقرير اليوم' },
-    { group: 'بلاغات', need: 'tickets', label: 'البلاغات المفتوحة', question: 'كم بلاغ مفتوح' },
-    { group: 'بلاغات', need: 'tickets', label: 'الفني الفاضي', question: 'مين فاضي' },
-    { group: 'بلاغات', need: 'tickets', label: 'أكثر الأعطال', question: 'أكثر الأعطال' },
+    { group: 'بلاغات', need: 'tickets', label: 'تقرير الأسبوع', question: 'تقرير الأسبوع' },
+    { group: 'بلاغات', need: 'tickets', label: 'البلاغات المفتوحة فقط', question: 'البلاغات المفتوحة فقط' },
+    { group: 'بلاغات', need: 'tickets', label: 'الفني الأقل انشغالاً', question: 'الفني المتاح الأقل انشغالاً' },
+    { group: 'بلاغات', need: 'tickets', label: 'أعطال هذا الأسبوع', question: 'أعطال هذا الأسبوع' },
     { group: 'بلاغات', need: 'tickets', label: 'إسناد بلاغ', question: 'أسند بلاغ' },
-    { group: 'بلاغات', need: 'settings', label: 'للأسئلة الشائعة', question: 'أضف الحل للأسئلة الشائعة' }
+    { group: 'إعدادات', need: 'settings', label: 'نسخ حل إلى الأسئلة الشائعة', question: 'انسخ حل بلاغ منجز إلى الأسئلة الشائعة' }
   ],
   technician: [
     { group: 'الطابور', label: 'من أين أبدأ', question: 'أبدأ بأي بلاغ' },

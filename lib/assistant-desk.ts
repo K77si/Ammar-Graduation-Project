@@ -214,7 +214,7 @@ function namedTicket(desk: Desk, actor: Actor, question: string, ticketId = '', 
 
 function peopleMenu(people: Person[], message: string, intent: string): DeskReply {
   const list = people.filter((person) => !isOwner(person))
-  if (!list.length) return say('ما فيه حسابات يمكن اختيارها.', { kind: 'stats' })
+  if (!list.length) return say('لا توجد حسابات يمكن اختيارها.', { kind: 'stats' })
   return say(message, { choices: [...personChoices(list), CANCEL], draft: { intent, step: 'pick' } })
 }
 
@@ -241,7 +241,7 @@ function suggestAssign(desk: Desk, hit: Row): DeskReply {
   const techs = desk.people.filter((person) => isTechnicianRole(person.role) && acceptsNewTicket(person.availability) && person.is_approved !== false)
     .map((person) => ({ person, open: desk.rows.filter((row) => row.assigned_technician === person.id && isActive(row.status)).length }))
     .sort((a, b) => a.open - b.open)
-  if (!techs.length) return say('ما فيه فني متاح الآن.', { kind: 'stats' })
+  if (!techs.length) return say('لا يوجد فني متاح الآن.', { kind: 'stats' })
   const best = techs[0]
   return say(`أقترح إسناد ${formatTicketNo(hit.ticket_number)} إلى ${best.person.full_name}، عنده ${best.open} بلاغ مفتوح.`, {
     choices: [CANCEL],
@@ -607,7 +607,7 @@ function deniedAdminAction(desk: Desk, question: string): DeskReply | null {
     return say('إسناد البلاغ لمدير النظام الذي يملك صلاحية البلاغات.', { kind: 'stats' })
   }
   if (/انقل|غيّر دور|غير دور/.test(question)) return say('تعديل الحساب لمدير النظام الذي يملك صلاحية المستخدمين.', { kind: 'stats' })
-  if (/للأسئلة الشائعة|للاسئلة الشائعة|أضف الحل|اضف الحل/.test(question)) return say('إضافة الحلول للأسئلة الشائعة لمدير يملك صلاحية الإعدادات.', { kind: 'stats' })
+  if (/للأسئلة الشائعة|للاسئلة الشائعة|أضف الحل|اضف الحل|انسخ حل/.test(question)) return say('نسخ الحل إلى الأسئلة الشائعة لمدير يملك صلاحية الإعدادات.', { kind: 'stats' })
   return null
 }
 
@@ -905,30 +905,80 @@ function headDesk(desk: Desk, actor: Actor, question: string): DeskReply | null 
   return null
 }
 
+function accountNames(people: Person[]) {
+  const shown = people.slice(0, 30).map((person) => person.full_name || 'مستخدم')
+  const more = people.length > shown.length ? `\nوغيرهم ${people.length - shown.length}.` : ''
+  return `${shown.join('\n')}${more}`
+}
+
+function periodReport(desk: Desk, actor: Actor, period: 'today' | 'week'): DeskReply {
+  if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
+  const start = period === 'today' ? desk.start : desk.weekStart
+  const rows = desk.rows.filter((row) => row.created_at >= start)
+  const open = rows.filter((row) => row.status === 'مفتوحة').length
+  const urgent = rows.filter((row) => row.priority === 'عاجل' && isActive(row.status)).length
+  const waiting = rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician).length
+  const done = rows.filter((row) => row.status === 'منجزة' || row.status === 'مغلقة').length
+  const title = period === 'today' ? 'تقرير اليوم' : 'تقرير الأسبوع'
+  return say(`${title}: دخل ${rows.length} بلاغ. المفتوحة ${open}، والعاجلة غير المنتهية ${urgent}، وغير المسندة ${waiting}، والمنجزة أو المغلقة ${done}.`, { kind: 'stats' })
+}
+
+function leastBusyTechnician(desk: Desk) {
+  const available = desk.people
+    .filter((person) => isTechnicianRole(person.role) && person.is_approved !== false && acceptsNewTicket(person.availability))
+    .map((person) => ({
+      name: person.full_name || 'فني',
+      open: desk.rows.filter((row) => row.assigned_technician === person.id && isActive(row.status)).length
+    }))
+    .sort((a, b) => a.open - b.open || a.name.localeCompare(b.name, 'ar'))
+  if (!available.length) return 'لا يوجد فني متاح.'
+  const best = available[0]
+  return `الفني المتاح الأقل انشغالاً: ${best.name}، لديه ${best.open} بلاغ مفتوح.`
+}
+
+function openStatusReport(desk: Desk, actor: Actor, mode: 'open' | 'active'): DeskReply {
+  if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
+  const rows = mode === 'open'
+    ? desk.rows.filter((row) => row.status === 'مفتوحة')
+    : desk.rows.filter((row) => isActive(row.status))
+  const title = mode === 'open' ? 'البلاغات المفتوحة' : 'البلاغات غير المنتهية'
+  return say(listLines(rows, actor.id, desk.names, title), { kind: 'stats' })
+}
+
+function createStep(step: number, text: string) {
+  return `الخطوة ${step} من 7. ${text}`
+}
+
 function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null {
   if (/تعطل القسم|عطل جماعي/.test(question) && !/أضف|اضف/.test(question)) {
     if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
     const rows = desk.rows.filter((row) => row.is_outage && isActive(row.status))
     return say(listLines(rows, actor.id, desk.names, 'تعطل الأقسام المفتوح'), { kind: 'stats' })
   }
+  if (/تقرير اليوم/.test(question)) return periodReport(desk, actor, 'today')
+  if (/تقرير الأسبوع|تقرير الاسبوع/.test(question)) return periodReport(desk, actor, 'week')
   if (/تقرير|ملخص المناقشة|ملخص للمناقشة/.test(question)) {
     if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
-    const today = desk.rows.filter((row) => row.created_at >= desk.start).length
-    const week = desk.rows.filter((row) => row.created_at >= desk.weekStart).length
-    const open = desk.rows.filter((row) => isActive(row.status)).length
-    const urgent = desk.rows.filter((row) => row.priority === 'عاجل' && isActive(row.status)).length
-    const waiting = desk.rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician).length
-    const done = desk.rows.filter((row) => row.created_at >= desk.weekStart && (row.status === 'منجزة' || row.status === 'مغلقة')).length
-    return say(`اليوم دخل ${today} بلاغ. هذا الأسبوع ${week}. المفتوح الآن ${open}، منها ${urgent} عاجل، و${waiting} لم يُسند. المنجز أو المغلق هذا الأسبوع ${done}.`, { kind: 'stats' })
+    return say('أي تقرير تريد؟', {
+      kind: 'action',
+      choices: [
+        { id: 'report-today', label: 'تقرير اليوم' },
+        { id: 'report-week', label: 'تقرير الأسبوع' }
+      ]
+    })
   }
-  if (/أكثر الأعطال|اكثر الاعطال|أنواع العطل|انواع العطل/.test(question)) {
+  if (/أكثر الأعطال|اكثر الاعطال|أعطال هذا الأسبوع|اعطال هذا الاسبوع|أنواع العطل|انواع العطل/.test(question)) {
     if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
     const counts = new Map<string, number>()
     desk.rows.filter((row) => row.created_at >= desk.weekStart).forEach((row) => counts.set(row.fault_type || 'أخرى', (counts.get(row.fault_type || 'أخرى') || 0) + 1))
     const lines = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([fault, count]) => `${fault}: ${count}`)
-    return say(lines.length ? `أعطال هذا الأسبوع:\n${lines.join('\n')}` : 'ما فيه بلاغات هذا الأسبوع.', { kind: 'stats' })
+    return say(lines.length ? `أعطال هذا الأسبوع:\n${lines.join('\n')}` : 'لا توجد بلاغات هذا الأسبوع.', { kind: 'stats' })
   }
-  if (/حمل الفني|اداء الفني|أداء الفني|مين فاضي|من فاضي/.test(question)) {
+  if (/الفني المتاح|الأقل انشغالاً|الاقل انشغالا|مين فاضي|من فاضي/.test(question)) {
+    if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
+    return say(leastBusyTechnician(desk), { kind: 'stats' })
+  }
+  if (/حمل الفني|اداء الفني|أداء الفني/.test(question)) {
     if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
     const techs = desk.people.filter((person) => isTechnicianRole(person.role)).map((person) => ({
       name: person.full_name || 'فني',
@@ -936,21 +986,33 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
       availability: person.availability || 'متاح'
     })).sort((a, b) => a.open - b.open || a.name.localeCompare(b.name, 'ar'))
     const lines = techs.map((person) => `${person.name} — ${person.open} بلاغ مفتوح — ${person.availability}`)
-    return say(lines.length ? lines.join('\n') : 'ما فيه فنيون.', { kind: 'stats' })
+    return say(lines.length ? `الفنيون:\n${lines.join('\n')}` : 'لا يوجد فنيون.', { kind: 'stats' })
   }
-  if (/حسابات ناقصة|بدون قسم|بدون رقم|لم تُعتمد|لم تعتمد|بانتظار الاعتماد/.test(question)) {
+  if (/بانتظار الاعتماد/.test(question)) {
     if (!canManage(actor, 'users') && !canManage(actor, 'approvals')) return say('بيانات الحسابات من صلاحية المستخدمين أو الاعتمادات.')
     const pending = desk.people.filter((person) => person.is_approved === false)
-    const incomplete = desk.people.filter((person) => !person.department || !person.employee_number || person.must_change_password)
-    const lines = [
-      pending.length ? `بانتظار الاعتماد:\n${pending.slice(0, 6).map((person) => person.full_name).join('، ')}` : 'لا حسابات بانتظار الاعتماد.',
-      incomplete.length ? `بيانات ناقصة أو كلمة مرور لم تُغيّر:\n${incomplete.slice(0, 6).map((person) => person.full_name).join('، ')}` : ''
-    ].filter(Boolean)
     const canApprove = canManage(actor, 'approvals')
-    return say(lines.join('\n'), {
+    return say(pending.length ? `بانتظار الاعتماد: ${pending.length}.\n${accountNames(pending)}` : 'لا توجد حسابات بانتظار الاعتماد.', {
       kind: 'stats',
-      choices: canApprove ? pending.slice(0, 6).map((person) => ({ id: person.id, label: `اعتمد ${person.full_name}` })) : [],
+      choices: canApprove ? pending.map((person) => ({ id: person.id, label: `اعتمد ${person.full_name}` })) : [],
       draft: canApprove && pending.length ? { intent: 'approve', step: 'pick' } : null
+    })
+  }
+  if (/بيانات ناقصة|حسابات ناقصة|بدون قسم|بدون رقم|لم تُغيّر كلمة|لم تغير كلمة/.test(question)) {
+    if (!canManage(actor, 'users') && !canManage(actor, 'approvals')) return say('بيانات الحسابات من صلاحية المستخدمين أو الاعتمادات.')
+    const incomplete = desk.people.filter((person) => !person.department || !person.employee_number || person.must_change_password)
+    return say(incomplete.length ? `بيانات ناقصة أو لم تُغيَّر كلمة المرور: ${incomplete.length}.\n${accountNames(incomplete)}` : 'لا توجد حسابات بياناتها ناقصة.', { kind: 'stats' })
+  }
+  if (/المفتوحة فقط|الحالة مفتوحة/.test(question)) return openStatusReport(desk, actor, 'open')
+  if (/غير المنتهية/.test(question)) return openStatusReport(desk, actor, 'active')
+  if (/مفتوح/.test(question) && /بلاغ|تذاكر|تذكرة/.test(question)) {
+    if (!canSeeTickets(actor, desk.role)) return say('أرقام البلاغات تحتاج صلاحية البلاغات أو النظرة العامة أو التحليلات.', { kind: 'stats' })
+    return say('الحالة «مفتوحة» وحدها، أم كل البلاغات غير المنتهية؟', {
+      kind: 'action',
+      choices: [
+        { id: 'open-only', label: 'البلاغات المفتوحة فقط' },
+        { id: 'open-active', label: 'البلاغات غير المنتهية' }
+      ]
     })
   }
   if (/وريني حساب|بيانات حساب|حساب /.test(question) && !/مقف|عطل|مشكل/.test(question)) {
@@ -996,8 +1058,8 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
     const named = question.match(/(?:باسم|اسمه)\s+([\u0600-\u06FF\s]{3,40})/)
     const fullName = named?.[1]?.trim() || ''
     return say(fullName.length >= 3
-      ? `إنشاء حساب باسم ${fullName}. اختر نوع الحساب. مدير النظام يُنشأ من شاشة المستخدمين.`
-      : 'اختر نوع الحساب. مدير النظام يُنشأ من شاشة المستخدمين لأنه يحتاج كلمة المالك.', {
+      ? createStep(1, `إنشاء حساب باسم ${fullName}. اختر نوع الحساب. مدير النظام يُنشأ من شاشة المستخدمين.`)
+      : createStep(1, 'اختر نوع الحساب. مدير النظام يُنشأ من شاشة المستخدمين لأنه يحتاج كلمة المالك.'), {
       choices: [...ROLE_CHOICES, CANCEL],
       draft: { intent: 'create_user', step: 'role', ...(fullName.length >= 3 ? { fullName } : {}) }
     })
@@ -1020,9 +1082,9 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
     const disabling = /عط|اوقف|أوقف/.test(question)
     if (!canManage(actor, disabling ? 'approvals' : 'delete_users')) return say(disabling ? 'تعطيل الحساب من صلاحية الاعتمادات.' : 'حذف الحساب من صلاحية حذف الحسابات.')
     const name = question.replace(/تعطيل|إيقاف|ايقاف|عطّ?ل|احذف|حذف|حساب/g, ' ').trim()
-    if (name.length < 2) return peopleMenu(desk.people, disabling ? 'ابحث عن الحساب ثم اختره لإيقاف دخوله.' : 'ابحث عن الحساب ثم اختره لحذفه نهائياً.', disabling ? 'disable' : 'delete')
+    if (name.length < 2) return peopleMenu(desk.people, disabling ? 'تعطيل الحساب يوقف دخوله حتى يُعتمد من جديد. ابحث عن الحساب ثم اختره.' : 'ابحث عن الحساب ثم اختره لحذفه نهائياً.', disabling ? 'disable' : 'delete')
     const found = findPeople(desk.people, name)
-    if (!found.length) return peopleMenu(desk.people, 'ما لقيت هذا الاسم. ابحث في القائمة.', disabling ? 'disable' : 'delete')
+    if (!found.length) return peopleMenu(desk.people, disabling ? 'لا يوجد حساب بهذا الاسم. التعطيل يوقف الدخول حتى يُعتمد من جديد.' : 'لا يوجد حساب بهذا الاسم. ابحث في القائمة.', disabling ? 'disable' : 'delete')
     if (found.length > 1) return say('أكثر من حساب. اختر واحداً.', { choices: personChoices(found), draft: { intent: disabling ? 'disable' : 'delete', step: 'pick' } })
     return confirmPerson(actor, desk, found[0], disabling ? 'disable' : 'delete')
   }
@@ -1049,24 +1111,29 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
     const number = question.match(/(\d{3,})/)
     const hit = number ? ticketByNumber(desk, number[1]) : null
     if (!hit) {
-      const open = desk.rows.filter((row) => isActive(row.status))
-      if (!open.length) return say('ما فيه بلاغ مفتوح للإسناد.', { kind: 'stats' })
-      return say('اختر البلاغ، وبعدها أقترح الفني الأقل انشغالاً.', { choices: [...ticketChoices(open), CANCEL], draft: { intent: 'assign', step: 'ticket' } })
+      const open = queueTickets(desk)
+      if (!open.length) return say('لا يوجد بلاغ مفتوح بلا فني.', { kind: 'stats' })
+      return say('هذه البلاغات المفتوحة بلا فني. اختر بلاغاً، ثم يُقترح الفني المتاح الأقل بلاغات.', { choices: [...ticketChoices(open), CANCEL], draft: { intent: 'assign', step: 'ticket' } })
     }
+    if (hit.assigned_technician) {
+      const name = desk.names.get(hit.assigned_technician) || 'فني'
+      return say(`${formatTicketNo(hit.ticket_number)} مسند إلى ${name}. الإسناد من هنا للطابور غير المسند.`, { kind: 'stats' })
+    }
+    if (hit.status !== 'مفتوحة') return say(`${formatTicketNo(hit.ticket_number)} ليس في الطابور المفتوح.`, { kind: 'stats' })
     return suggestAssign(desk, hit)
   }
-  if (/أضف الحل|اضف الحل|للأسئلة الشائعة|للاسئلة الشائعة/.test(question)) {
-    if (!canManage(actor, 'settings')) return say('إضافة الحلول من صلاحية الإعدادات.')
+  if (/أضف الحل|اضف الحل|انسخ حل|للأسئلة الشائعة|للاسئلة الشائعة/.test(question)) {
+    if (!canManage(actor, 'settings')) return say('نسخ الحل إلى الأسئلة الشائعة من صلاحية الإعدادات.')
     const number = question.match(/(\d{3,})/)
     const hit = number ? ticketByNumber(desk, number[1]) : null
     if (!hit) {
       const done = desk.rows.filter((row) => (row.resolution || '').trim().length >= 3)
-      if (!done.length) return say('ما فيه بلاغ بحل مسجل يمكن إضافته.', { kind: 'stats' })
-      return say('اختر البلاغ الذي تريد نقل حله إلى الأسئلة الشائعة.', { choices: [...ticketChoices(done), CANCEL], draft: { intent: 'faq', step: 'pick' } })
+      if (!done.length) return say('لا يوجد بلاغ بحل مسجل يمكن نسخه.', { kind: 'stats' })
+      return say('اختر بلاغاً منجزاً له حل، لنسخ هذا الحل إلى الأسئلة الشائعة.', { choices: [...ticketChoices(done), CANCEL], draft: { intent: 'faq', step: 'pick' } })
     }
     if ((hit.resolution || '').trim().length < 3) return say('هذا البلاغ بلا حل مسجل.', { kind: 'action' })
     return say(`سيُضاف حل ${formatTicketNo(hit.ticket_number)} إلى الأسئلة الشائعة.`, {
-      confirm: { action: 'add_faq', label: 'أضف الحل', payload: { title: problemOf(hit).slice(0, 80), body: (hit.resolution || '').slice(0, 500) } }
+      confirm: { action: 'add_faq', label: 'انسخ الحل', payload: { title: problemOf(hit).slice(0, 80), body: (hit.resolution || '').slice(0, 500) } }
     })
   }
   return null
@@ -1170,7 +1237,7 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     if (!hit || (hit.resolution || '').trim().length < 3) return say('هذا البلاغ بلا حل مسجل.', { draft: null })
     return say(`سيُضاف حل ${formatTicketNo(hit.ticket_number)} إلى الأسئلة الشائعة.`, {
       choices: [CANCEL],
-      confirm: { action: 'add_faq', label: 'أضف الحل', payload: { title: problemOf(hit).slice(0, 80), body: (hit.resolution || '').slice(0, 500) } },
+      confirm: { action: 'add_faq', label: 'انسخ الحل', payload: { title: problemOf(hit).slice(0, 80), body: (hit.resolution || '').slice(0, 500) } },
       draft: null
     })
   }
@@ -1330,57 +1397,57 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     if (draft.role === 'technician') {
       draft.department = TECH_DEPARTMENT
       draft.step = 'email'
-      return say(`النوع فني الدعم والقسم ${TECH_DEPARTMENT}. اكتب البريد الإلكتروني.`, { choices: [CANCEL], draft })
+      return say(`${createStep(3, `القسم ${TECH_DEPARTMENT}.`)}\n${createStep(4, 'اكتب البريد الإلكتروني.')}`, { choices: [CANCEL], draft })
     }
     if (!desk.departments.length) return say('لا توجد أقسام مسجّلة في الإعدادات. أضف قسماً أولاً.', { draft: null })
     draft.step = 'department'
-    return say('اختر القسم.', { choices: [...desk.departments.map((item) => ({ id: item, label: item })), CANCEL], draft })
+    return say(createStep(3, 'اختر القسم.'), { choices: [...desk.departments.map((item) => ({ id: item, label: item })), CANCEL], draft })
   }
   if (draft.step === 'role') {
-    if (!ROLE_CHOICES.some((item) => item.id === choice)) return say('اختر نوع الحساب.', { choices: [...ROLE_CHOICES, CANCEL], draft })
+    if (!ROLE_CHOICES.some((item) => item.id === choice)) return say(createStep(1, 'اختر نوع الحساب.'), { choices: [...ROLE_CHOICES, CANCEL], draft })
     draft.role = choice
     if ((draft.fullName || '').trim().length < 3) {
       draft.step = 'name'
-      return say(`النوع: ${roleLabel(choice)}. اكتب الاسم الثلاثي.`, { choices: [CANCEL], draft })
+      return say(createStep(2, `النوع: ${roleLabel(choice)}. اكتب الاسم الثلاثي.`), { choices: [CANCEL], draft })
     }
     return afterIdentity()
   }
   if (draft.step === 'name') {
-    if (text.length < 3) return say('اكتب الاسم الثلاثي.', { choices: [CANCEL], draft })
+    if (text.length < 3) return say(createStep(2, 'اكتب الاسم الثلاثي.'), { choices: [CANCEL], draft })
     draft.fullName = text
     return afterIdentity()
   }
   if (draft.step === 'department') {
-    if (!choice || choice === 'cancel') return say('اختر القسم من الأزرار.', { choices: [...desk.departments.map((item) => ({ id: item, label: item })), CANCEL], draft })
+    if (!choice || choice === 'cancel') return say(createStep(3, 'اختر القسم من الأزرار.'), { choices: [...desk.departments.map((item) => ({ id: item, label: item })), CANCEL], draft })
     draft.department = choice
     draft.step = 'email'
-    return say('اكتب البريد الإلكتروني.', { choices: [CANCEL], draft })
+    return say(createStep(4, 'اكتب البريد الإلكتروني.'), { choices: [CANCEL], draft })
   }
   if (draft.step === 'email') {
-    if (!text.includes('@') || !text.includes('.')) return say('البريد غير واضح. اكتبه مثل name@company.com', { choices: [CANCEL], draft })
+    if (!text.includes('@') || !text.includes('.')) return say(createStep(4, 'البريد غير واضح. اكتبه مثل name@company.com'), { choices: [CANCEL], draft })
     draft.email = text.toLowerCase()
     draft.step = 'username'
-    return say('اكتب اسم المستخدم بالإنجليزية، بدون مسافات.', { choices: [CANCEL], draft })
+    return say(createStep(5, 'اكتب اسم المستخدم بالإنجليزية، بدون مسافات.'), { choices: [CANCEL], draft })
   }
   if (draft.step === 'username') {
-    if (!/^[a-z0-9._-]{3,30}$/i.test(text)) return say('اسم المستخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً.', { choices: [CANCEL], draft })
+    if (!/^[a-z0-9._-]{3,30}$/i.test(text)) return say(createStep(5, 'اسم المستخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً.'), { choices: [CANCEL], draft })
     draft.username = text.toLowerCase()
     draft.step = 'number'
-    return say(`اكتب رقم الموظف. ${EMPLOYEE_NUMBER_HINT}`, { choices: [CANCEL], draft })
+    return say(createStep(6, `اكتب رقم الموظف. ${EMPLOYEE_NUMBER_HINT}`), { choices: [CANCEL], draft })
   }
   if (draft.step === 'number') {
     const employeeNumber = text.replace(/\D/g, '')
     const numberError = employeeNumberError(employeeNumber)
-    if (numberError) return say(numberError, { choices: [CANCEL], draft })
+    if (numberError) return say(createStep(6, numberError), { choices: [CANCEL], draft })
     draft.employeeNumber = employeeNumber
     draft.step = 'password'
-    return say(`اكتب كلمة المرور في حقل كلمة المرور. الشروط: ${passwordRuleText(desk.settings.strict_auth)}. لن تُحفظ في المحادثة ولن أعيدها.`, { choices: [CANCEL], draft })
+    return say(createStep(7, `اكتب كلمة المرور في حقل كلمة المرور. الشروط: ${passwordRuleText(desk.settings.strict_auth)}. لن تُحفظ في المحادثة ولن أعيدها.`), { choices: [CANCEL], draft })
   }
   if (draft.step === 'password') {
     const secret = (input.secret || '').trim()
-    if (!secret) return say(`اكتب كلمة المرور في حقل كلمة المرور، لا داخل الرسالة. الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
+    if (!secret) return say(createStep(7, `اكتب كلمة المرور في حقل كلمة المرور، لا داخل الرسالة. الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`), { choices: [CANCEL], draft })
     const weak = passwordError(secret, desk.settings.strict_auth)
-    if (weak) return say(`${weak} الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`, { choices: [CANCEL], draft })
+    if (weak) return say(createStep(7, `${weak} الشروط: ${passwordRuleText(desk.settings.strict_auth)}.`), { choices: [CANCEL], draft })
     delete draft.password
     return say(`راجع الحساب ثم أكد:\nالاسم: ${draft.fullName}\nالدور: ${roleLabel(draft.role)}\nالقسم: ${draft.department}\nالبريد: ${draft.email}\nالمستخدم: ${draft.username}\nرقم الموظف: ${draft.employeeNumber}\nكلمة المرور محفوظة لهذه الخطوة ولن تُعرض.`, {
       choices: [CANCEL],
@@ -1483,7 +1550,7 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
     const saved = await db.from('profiles').update({ is_approved: action === 'approve' }).eq('id', person.id)
     if (saved.error) return say('تعذّر تحديث الحساب.')
     await writeAudit(actor.id, action === 'approve' ? 'اعتماد حساب' : 'إيقاف حساب', person.full_name || 'مستخدم', '', { source: 'سند', targetId: person.id })
-    return say(action === 'approve' ? `تم اعتماد ${person.full_name}.` : `تم إيقاف ${person.full_name}.`)
+    return say(action === 'approve' ? `تم اعتماد ${person.full_name}. يمكنه الدخول الآن.` : `تم تعطيل ${person.full_name}. يتوقف دخوله حتى يُعتمد من جديد.`)
   }
   if (action === 'delete') {
     if (!canManage(actor, 'delete_users')) return say('ليست لديك صلاحية حذف الحسابات.')
@@ -1497,7 +1564,7 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
     const deleted = await db.from('profiles').delete().eq('id', person.id)
     if (deleted.error) return say('حُذف الدخول وتعذّر حذف الملف. أعد المحاولة.')
     await writeAudit(actor.id, 'حذف حساب', person.full_name || 'مستخدم', person.role || '', { source: 'سند', targetId: person.id })
-    return say(`تم حذف ${person.full_name}.`)
+    return say(`تم حذف حساب ${person.full_name}.`)
   }
   if (action === 'update_user') {
     if (!canManage(actor, 'users')) return say('ليست لديك صلاحية المستخدمين.')
@@ -1556,7 +1623,7 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
       return say('تعذر حفظ ملف المستخدم.')
     }
     await writeAudit(actor.id, 'إنشاء حساب', fullName, roleLabel(role), { source: 'سند', targetId: created.data.user.id })
-    return say(`تم إنشاء حساب ${fullName}. ${approved ? 'الحساب معتمد.' : 'الحساب بانتظار الاعتماد.'} حدّث صفحة المستخدمين لرؤيته.`)
+    return say(`تم إنشاء حساب ${fullName}. ${approved ? 'الحساب معتمد ويمكنه الدخول.' : 'الحساب بانتظار الاعتماد.'}`)
   }
   if (action === 'reset_password') {
     if (!canManage(actor, 'reset_password')) return say('ليست لديك صلاحية تغيير كلمة المرور.')
@@ -1634,9 +1701,20 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
         : await client.rpc('ticket_action', { ticket: payload.ticketId, action: 'status', payload: { status: 'منجزة', resolution: payload.resolution, via: 'sanad' } })
     if (call.error) return say(call.error.message || 'تعذّر تنفيذ الإجراء على البلاغ.')
     await tagRecentTicketEvents(payload.ticketId)
-    if (action === 'close') return say('أصبح البلاغ منجزاً. إذا تكرر العطل قل: أضف الحل للأسئلة الشائعة من بلاغ رقمه.')
-    if (action === 'note') return say('حُفظت الملاحظة الداخلية.')
-    return say('تم إسناد البلاغ.')
+    if (action === 'close') {
+      const closed = await storedTicket(desk, payload.ticketId)
+      const no = closed ? formatTicketNo(closed.ticket_number) : 'البلاغ'
+      return say(`أصبح ${no} منجزاً.`)
+    }
+    if (action === 'note') {
+      const noted = await storedTicket(desk, payload.ticketId)
+      const no = noted ? formatTicketNo(noted.ticket_number) : 'البلاغ'
+      return say(`حُفظت ملاحظة داخلية على ${no}.`)
+    }
+    const assigned = await storedTicket(desk, payload.ticketId)
+    const tech = desk.people.find((person) => person.id === payload.technicianId)
+    const no = assigned ? formatTicketNo(assigned.ticket_number) : 'البلاغ'
+    return say(`أُسند ${no} إلى ${tech?.full_name || 'الفني'}.`)
   }
   if (action === 'add_faq') {
     if (!canManage(actor, 'settings')) return say('ليست لديك صلاحية الإعدادات.')
@@ -1644,7 +1722,7 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
     const saved = await db.from('faq_items').insert({ title: payload.title.slice(0, 80), body: payload.body.slice(0, 500), sort_order: (last?.sort_order || 0) + 1 })
     if (saved.error) return say('تعذّر إضافة الحل إلى الأسئلة الشائعة.')
     await writeAudit(actor.id, 'إضافة حل شائع', payload.title, '', { source: 'سند' })
-    return say('أُضيف الحل إلى الأسئلة الشائعة.')
+    return say(`نُسخ حل «${payload.title}» إلى الأسئلة الشائعة.`)
   }
   return say('هذا الإجراء غير معروف.')
 }
