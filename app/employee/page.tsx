@@ -118,7 +118,6 @@ export default function EmployeePage() {
   const [faultTouched, setFaultTouched] = useState(false)
   const [sitePlace, setSitePlace] = useState('')
   const [deviceNumber, setDeviceNumber] = useState('')
-  const [isPrivate, setIsPrivate] = useState(false)
   const [ratingReason, setRatingReason] = useState('')
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
   const [actionMsg, setActionMsg] = useState('')
@@ -353,7 +352,7 @@ export default function EmployeePage() {
       fault_type: faultType,
       site_place: sitePlace.trim(),
       device_number: deviceNumber.trim(),
-      is_private: outageMode ? false : isPrivate,
+      is_private: false,
       is_outage: outageMode
     }]).select()
 
@@ -475,7 +474,6 @@ export default function EmployeePage() {
     setFaultTouched(false)
     setSitePlace('')
     setDeviceNumber('')
-    setIsPrivate(false)
     setErrorMsg('')
   }
 
@@ -820,6 +818,13 @@ export default function EmployeePage() {
             {outageMode && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 1rem', lineHeight: 1.7 }}>يصل للدعم التقني عاجلاً، ويراه موظفو {headDepartment}.</p>}
             <form onSubmit={handleCreateTicket} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
+                <label htmlFor="new-ticket-fault" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>نوع العطل</label>
+                <select id="new-ticket-fault" value={faultType} onChange={(event) => { setFaultType(event.target.value as (typeof FAULT_TYPES)[number]); setFaultTouched(true) }} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }}>
+                  {FAULT_TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+                {autoAssign && !outageMode && <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>يُقترح من وصف المشكلة.</small>}
+              </div>
+              <div>
                 <label htmlFor="new-ticket-problem" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>{outageMode ? 'ما العطل الذي أصاب القسم؟' : 'وصف المشكلة'}</label>
                 <textarea id="new-ticket-problem" required rows={3} value={title} onChange={(e) => describeProblem(e.target.value)} placeholder={outageMode ? 'مثال: انقطاع الشبكة في الدور الثاني بالكامل' : 'اكتب تفاصيل المشكلة التقنية...'} style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', resize: 'none' }} />
                 {matchedFaqs.length > 0 && (
@@ -832,13 +837,6 @@ export default function EmployeePage() {
                   </div>
                 )}
               </div>
-              <div>
-                <label htmlFor="new-ticket-fault" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>نوع العطل</label>
-                <select id="new-ticket-fault" value={faultType} onChange={(event) => { setFaultType(event.target.value as (typeof FAULT_TYPES)[number]); setFaultTouched(true) }} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }}>
-                  {FAULT_TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-                {autoAssign && !outageMode && <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>يُقترح من وصف المشكلة.</small>}
-              </div>
               {!outageMode && <div>
                 <label htmlFor="new-ticket-priority" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>الأهمية</label>
                 <select id="new-ticket-priority" value={priority} onChange={(event) => setPriority(event.target.value as 'عادي' | 'عاجل')} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }}>
@@ -848,12 +846,6 @@ export default function EmployeePage() {
                 <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>«عاجل» فقط إذا توقف عملك.</small>
               </div>}
               {(outageMode || priority === 'عاجل') && <input value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />}
-              {!outageMode && !isHead && (
-                <label style={{ fontSize: '13px', display: 'flex', gap: '8px', alignItems: 'flex-start', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={isPrivate} onChange={(event) => setIsPrivate(event.target.checked)} style={{ marginTop: '3px' }} />
-                  <span>إخفاء البلاغ عن رئيس القسم<small style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>للمشاكل الشخصية، مثل جهازك أو حسابك الخاص.</small></span>
-                </label>
-              )}
               <details className="fold" style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px' }}>
                 <summary>{outageMode ? 'المكان والمرفقات (اختياري)' : 'المكان ورقم الجهاز والمرفقات (اختياري)'}</summary>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
