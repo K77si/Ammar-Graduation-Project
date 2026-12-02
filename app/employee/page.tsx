@@ -89,6 +89,11 @@ export default function EmployeePage() {
   
   // شريط الإشعارات المتحرك العلوي
   const [liveBanner, setLiveBanner] = useState<string | null>(null)
+  useEffect(() => {
+    if (!liveBanner) return
+    const timer = window.setTimeout(() => setLiveBanner(null), 30000)
+    return () => window.clearTimeout(timer)
+  }, [liveBanner])
 
   // نافذة تفاصيل التذكرة والمراسلة
   const [selectedTicket, setSelectedTicket] = useState<TicketItem | null>(null)
@@ -204,6 +209,15 @@ export default function EmployeePage() {
       scoped.forEach((ticket) => {
         const no = formatTicketNo(ticket.ticket_number)
         if (ticket.user_id === uid) {
+          if (withinDays(ticket.created_at, 1)) {
+            const kind = ticket.is_outage ? 'بلاغ تعطل القسم' : 'البلاغ'
+            notices.push({
+              id: `${ticket.id}-opened`,
+              message: `تم تسجيل ${kind} ${no} وإحالته إلى الدعم التقني.`,
+              created_at: ticket.created_at,
+              read: false
+            })
+          }
           const message = ticket.status === 'بانتظار الموظف'
             ? `الفني بانتظار ردك على البلاغ ${no}.`
             : ticket.status === 'منجزة'
