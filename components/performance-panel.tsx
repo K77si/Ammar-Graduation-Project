@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { formatTicketNo } from '@/lib/display'
-import { downloadText } from '@/lib/workflow'
+import { buildPerformanceWorkbook, type PerformanceExport } from '@/lib/performance-export'
 
 type Ticket = {
   id: string
@@ -127,6 +127,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
   }
   const rangeMenuRef = useRef<HTMLDivElement>(null)
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({})
+  const [exporting, setExporting] = useState(false)
   const [now] = useState(() => Date.now())
 
   useEffect(() => {
@@ -214,38 +215,44 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
   ]
   const activePeriod = periodLabel(range)
 
-  const exportReport = () => {
-    const reviews = stats.perTech.flatMap((tech) => tech.reviews.map((review) => [
-      tech.name,
-      review.number ? formatTicketNo(review.number) : '',
-      review.rater,
-      review.rating,
-      ratingBadge(review.rating).label,
-      review.reason
-    ]))
-    const body = [
-      csvLine(['الفترة', activePeriod]),
-      csvLine(['البلاغات في الفترة', stats.total]),
-      csvLine(['المنجز أو المغلق', stats.finished]),
-      '',
-      csvLine(['مؤشرات الأداء', 'القيمة', 'التوضيح']),
-      ...cards.map((card) => csvLine(card)),
-      '',
-      csvLine(['أداء الفنيين', 'أنجز في الفترة', 'يعمل عليها الآن', 'متوسط وقت الحل', 'متوسط التقييم', 'عدد التقييمات']),
-      ...stats.perTech.map((tech) => csvLine([
-        tech.name,
-        tech.done,
-        tech.active,
-        formatDuration(tech.resolve),
-        tech.rating === null ? '' : tech.rating.toFixed(1),
-        tech.rated
-      ])),
-      '',
-      csvLine(['تقييمات الفنيين', 'رقم البلاغ', 'المقيّم', 'الدرجة', 'المستوى', 'التعليق']),
-      ...(reviews.length ? reviews.map((row) => csvLine(row)) : [csvLine(['لا توجد تقييمات في هذه الفترة'])])
-    ].join('\n')
-    const stamp = new Date().toISOString().slice(0, 10)
-    downloadText(`sanad-performance-${stamp}.csv`, `\uFEFF${body}`)
+  const exportReport = async () => {
+    if (exporting) return
+    setExporting(true)
+    try {
+      const report: PerformanceExport = {
+        period: activePeriod,
+        total: stats.total,
+        finished: stats.finished,
+        cards,
+        technicians: stats.perTech.map((tech) => ({
+          name: tech.name,
+          done: tech.done,
+          active: tech.active,
+          resolve: formatDuration(tech.resolve),
+          rating: tech.rating === null ? '—' : `${tech.rating.toFixed(1)} / 5`,
+          rated: tech.rated
+        })),
+        reviews: stats.perTech.flatMap((tech) => tech.reviews.map((review) => ({
+          technician: tech.name,
+          ticket: review.number ? formatTicketNo(review.number) : '—',
+          rater: review.rater,
+          score: review.rating,
+          level: ratingBadge(review.rating).label,
+          comment: review.reason
+        })))
+      }
+      const buffer = await buildPerformanceWorkbook(report)
+      const stamp = new Date().toISOString().slice(0, 10)
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `sanad-performance-${stamp}.xlsx`
+      link.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -264,7 +271,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
             إلى
             <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => applyDates(fromDate, event.target.value)} aria-label="نهاية الفترة" style={dateInput} />
           </label>
-          <button type="button" onClick={exportReport} style={exportButton}>تصدير</button>
+          <button type="button" onClick={exportReport} disabled={exporting} style={exportButton}>{exporting ? 'جارٍ التصدير...' : 'تصدير Excel'}</button>
           <div ref={rangeMenuRef} style={{ position: 'relative' }}>
             <button type="button" aria-label="الفترة" aria-haspopup="listbox" aria-expanded={rangeMenu} onClick={() => setRangeMenu((open) => !open)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer' }}>
               {typeof range === 'string' ? RANGES.find((item) => item.value === range)?.label : 'فترة محددة'}
@@ -349,10 +356,6 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
       <small style={{ ...muted, display: 'block', marginTop: '10px' }}>د = دقيقة، س = ساعة، ي = يوم. الأوقات محسوبة من سجل البلاغات الفعلي. «يعمل عليها الآن» هو العمل الحالي غير المنتهي، ولا يتبع الفترة.</small>
     </section>
   )
-}
-
-function csvLine(values: unknown[]) {
-  return values.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')
 }
 
 const muted: CSSProperties = { color: 'var(--text-muted)', fontSize: '12px' }
