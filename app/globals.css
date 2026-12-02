@@ -2130,6 +2130,13 @@ td {
   white-space: nowrap;
 }
 
+table.import-preview th,
+table.import-preview td {
+  padding: 4px 8px;
+  line-height: 1.2;
+  height: auto;
+}
+
 td.cell-wrap {
   white-space: normal;
   min-width: 170px;

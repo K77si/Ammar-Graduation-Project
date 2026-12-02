@@ -126,10 +126,6 @@ export function ImportUsersModal({
         <p style={{ margin: '0 0 12px', color: '#64748b', fontSize: '13px', lineHeight: 1.8 }}>
           الأعمدة: الاسم الكامل، البريد، رقم الموظف، كلمة المرور، القسم، الدور. البريد يكون قبل {COMPANY_DOMAIN} أو كاملاً. الدور: موظف، رئيس قسم، أو فني دعم. مدير النظام يُضاف من زر إضافة مستخدم.
         </p>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-          <a href="/samples/users-batch-1.xlsx" download="دفعة-تجريبية-1.xlsx" style={linkStyle}>تنزيل الدفعة التجريبية 1</a>
-          <a href="/samples/users-batch-2.xlsx" download="دفعة-تجريبية-2.xlsx" style={linkStyle}>تنزيل الدفعة التجريبية 2</a>
-        </div>
         <p style={{ margin: '0 0 12px', color: '#64748b', fontSize: '12px', lineHeight: 1.7 }}>
           الأقسام المسجّلة الآن: {departments.length ? departments.join('، ') : 'لا توجد أقسام في الإعدادات بعد.'}
         </p>
@@ -141,24 +137,24 @@ export function ImportUsersModal({
         {error && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', textAlign: 'center' }}>{error}</div>}
         {!!rows.length && (
           <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '12px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+            <table className="import-preview" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', lineHeight: 1.3 }}>
               <thead>
                 <tr style={{ background: 'var(--field)', textAlign: 'right' }}>
                   {['الصف', 'الاسم', 'البريد', 'رقم الموظف', 'القسم', 'الدور', 'الحالة'].map((title) => (
-                    <th key={title} style={{ padding: '8px', fontWeight: 700, whiteSpace: 'nowrap' }}>{title}</th>
+                    <th key={title} style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{title}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.line} style={{ borderTop: '1px solid var(--border)' }}>
-                    <td style={{ padding: '8px' }}>{row.line}</td>
-                    <td style={{ padding: '8px' }}>{row.fullName || '—'}</td>
-                    <td dir="ltr" style={{ padding: '8px', textAlign: 'left' }}>{row.email || '—'}</td>
-                    <td dir="ltr" style={{ padding: '8px', textAlign: 'left' }}>{row.employeeNumber || '—'}</td>
-                    <td style={{ padding: '8px' }}>{row.department || '—'}</td>
-                    <td style={{ padding: '8px' }}>{row.role ? roleLabel(row.role) : '—'}</td>
-                    <td style={{ padding: '8px', color: row.error ? '#ef4444' : '#059669' }}>{row.error || 'جاهز'}</td>
+                    <td>{row.line}</td>
+                    <td>{row.fullName || '—'}</td>
+                    <td dir="ltr" style={{ textAlign: 'left' }}>{row.email || '—'}</td>
+                    <td dir="ltr" style={{ textAlign: 'left' }}>{row.employeeNumber || '—'}</td>
+                    <td>{row.department || '—'}</td>
+                    <td>{row.role ? roleLabel(row.role) : '—'}</td>
+                    <td style={{ color: row.error ? '#ef4444' : '#059669' }}>{row.error || 'جاهز'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -180,13 +176,3 @@ export function ImportUsersModal({
     </div>
   )
 }
-
-const linkStyle = {
-  background: 'rgba(139, 92, 246, 0.12)',
-  color: '#7c3aed',
-  borderRadius: '8px',
-  padding: '8px 12px',
-  fontSize: '12px',
-  fontWeight: 700,
-  textDecoration: 'none'
-} as const

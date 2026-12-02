@@ -70,8 +70,9 @@ export async function readUserSheet(buffer: Buffer, defaultPassword = '') {
     const employeeNumber = normalizeDigits(cellText(row.getCell(columns.employeeNumber).value)).replace(/\D/g, '')
     const department = cellText(row.getCell(columns.department).value)
     const roleCell = cellText(row.getCell(columns.role).value)
-    const password = (columns.password ? cellText(row.getCell(columns.password).value) : '') || sharedPassword
-    if (!fullName && !emailCell && !employeeNumber && !department && !roleCell && !password) continue
+    const passwordCell = columns.password ? cellText(row.getCell(columns.password).value) : ''
+    if (!fullName && !emailCell && !employeeNumber && !department && !roleCell && !passwordCell) continue
+    const password = passwordCell || sharedPassword
 
     const parsed = parseIdentity(emailCell)
     const roleKey = roleCell.trim().toLowerCase()
