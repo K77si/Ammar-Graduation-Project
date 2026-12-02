@@ -22,6 +22,7 @@ import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChang
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
+import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 
 const supabase = browserSupabase()
 
@@ -105,6 +106,10 @@ export default function TechnicianPage() {
   const [savingStatus, setSavingStatus] = useState(false)
   const [actionMsg, setActionMsg] = useState('')
   const [showProfileMenu, setShowProfileMenu] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
+  const noticesMenuRef = useRef<HTMLDivElement>(null)
+  useDismissOnOutside(showProfileMenu, profileMenuRef, () => setShowProfileMenu(false))
+  useDismissOnOutside(showNotices, noticesMenuRef, () => setShowNotices(false))
   const [showHelpModal, setShowHelpModal] = useState(false)
   const [availability, setAvailability] = useState<(typeof AVAILABILITY)[number]>('متاح')
   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30')
@@ -480,8 +485,8 @@ export default function TechnicianPage() {
           <button className="icon-btn menu-btn" aria-label="فتح القائمة" onClick={() => setMenu(true)}><Menu /></button>
           <div className="breadcrumbs"><span>لوحة الفني</span> <b>/</b> <strong>{activeTab}</strong></div>
           <div className="top-actions">
-            <div style={{ position: 'relative' }}>
-              <button className="icon-btn" aria-label="التنبيهات" onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next) }} title="التنبيهات"><Bell /></button>
+            <div ref={noticesMenuRef} style={{ position: 'relative' }}>
+              <button className="icon-btn" aria-label="التنبيهات" onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات"><Bell /></button>
               {noticeUnread && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }} />}
               {showNotices && (
                 <div style={{ position: 'absolute', left: 0, top: '46px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', width: '280px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', zIndex: 100, padding: '12px' }}>
@@ -497,8 +502,8 @@ export default function TechnicianPage() {
             </div>
             <button className="icon-btn" aria-label="المساعدة" onClick={() => setShowHelpModal(true)} title="معلومات النظام"><CircleHelp /></button>
             <button className="theme-toggle" aria-label="تبديل المظهر" onClick={toggle}>{dark ? <Sun /> : <Moon />}</button>
-            <div style={{ position: 'relative' }}>
-              <div className="top-avatar" onClick={() => setShowProfileMenu(!showProfileMenu)} style={{ cursor: 'pointer', userSelect: 'none' }} title="الحساب">{initials}</div>
+            <div ref={profileMenuRef} style={{ position: 'relative' }}>
+              <div className="top-avatar" onClick={() => { setShowProfileMenu(!showProfileMenu); setShowNotices(false) }} style={{ cursor: 'pointer', userSelect: 'none' }} title="الحساب">{initials}</div>
               {showProfileMenu && (
                 <div style={{ position: 'absolute', left: 0, top: '45px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', width: '220px', zIndex: 100, padding: '12px' }}>
                   <div style={{ paddingBottom: '10px', borderBottom: `1px solid ${'var(--border)'}`, marginBottom: '8px' }}>

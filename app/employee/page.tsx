@@ -16,6 +16,7 @@ import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChang
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
 import { useTheme } from '@/lib/theme'
+import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 import { FAULT_TYPES, closeStale, isActive, quickTips, sortTickets, suggestFault, ticketAction, withinDays } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 
@@ -83,6 +84,8 @@ export default function EmployeePage() {
   const noticeAcked = useRef(new Set<string>())
   const seenReplyIds = useRef<Set<string> | null>(null)
   const [showNotifMenu, setShowNotifMenu] = useState(false)
+  const notifMenuRef = useRef<HTMLDivElement>(null)
+  useDismissOnOutside(showNotifMenu, notifMenuRef, () => setShowNotifMenu(false))
   
   // شريط الإشعارات المتحرك العلوي
   const [liveBanner, setLiveBanner] = useState<string | null>(null)
@@ -568,7 +571,7 @@ export default function EmployeePage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ position: 'relative' }}>
+          <div ref={notifMenuRef} style={{ position: 'relative' }}>
             <button onClick={() => { const next = !showNotifMenu; if (next) { notifications.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notifications.map((item) => item.id)); setNoticeUnread(false) } setShowNotifMenu(next) }} aria-label="التنبيهات" title="التنبيهات" style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '10px', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text)', position: 'relative' }}>
               <Bell size={18} />
               {noticeUnread && <span style={{ position: 'absolute', top: 8, right: 8, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }}></span>}

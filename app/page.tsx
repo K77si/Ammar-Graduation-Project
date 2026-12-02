@@ -25,6 +25,7 @@ import { rememberNotices } from '@/lib/seen-notices'
 import { closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, ticketAction, ticketsToCsv } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
+import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
 
 const supabase = browserSupabase()
 
@@ -148,6 +149,19 @@ export default function Page() {
   const [showHelpModal, setShowHelpModal] = useState(false)
   const [showProfileMenu, setShowProfileMenu] = useState(false)
   const [showAlerts, setShowAlerts] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
+  const alertsMenuRef = useRef<HTMLDivElement>(null)
+  useDismissOnOutside(showProfileMenu, profileMenuRef, () => setShowProfileMenu(false))
+  useDismissOnOutside(showAlerts, alertsMenuRef, () => setShowAlerts(false))
+  useEffect(() => {
+    if (!activeDropdown) return
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest('[data-user-menu]')) setActiveDropdown(null)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    return () => document.removeEventListener('pointerdown', onPointer)
+  }, [activeDropdown])
   const [adminNotices, setAdminNotices] = useState<Array<{ id: string; message: string; ticketId?: string }>>([])
   const [adminUnread, setAdminUnread] = useState(false)
   const adminAcked = useRef(new Set<string>())
@@ -839,7 +853,7 @@ export default function Page() {
           <div className="breadcrumbs"><span>لوحة الإدارة</span> <b>/</b> <strong>{activeTab}</strong></div>
           <div className="top-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {(allowed('tickets') || allowed('approvals')) && (
-              <div style={{ position: 'relative' }}>
+              <div ref={alertsMenuRef} style={{ position: 'relative' }}>
                 <button className="icon-btn" aria-label="التنبيهات" title="التنبيهات" aria-expanded={showAlerts} onClick={() => { const next = !showAlerts; if (next) { adminNotices.forEach((item) => adminAcked.current.add(item.id)); rememberNotices(adminId, adminNotices.map((item) => item.id)); setAdminUnread(false) } setShowAlerts(next); setShowProfileMenu(false) }} style={{ position: 'relative' }}>
                   <Bell />
                   {adminUnread && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }} />}
@@ -870,7 +884,7 @@ export default function Page() {
             )}
             <button className="icon-btn" aria-label="المساعدة" onClick={() => setShowHelpModal(true)} title="معلومات النظام"><CircleHelp /></button>
             <button className="theme-toggle" aria-label="تبديل المظهر" onClick={toggle}>{dark ? <Sun /> : <Moon />}</button>
-            <div style={{ position: 'relative' }}>
+            <div ref={profileMenuRef} style={{ position: 'relative' }}>
               <div className="top-avatar" onClick={() => { setShowProfileMenu(!showProfileMenu); setShowAlerts(false) }} style={{ cursor: 'pointer', userSelect: 'none' }} title="إعدادات الحساب">{adminName.slice(0, 2)}</div>
               {showProfileMenu && (
                 <div style={{ position: 'absolute', left: 0, top: '45px', background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.15)', width: '220px', zIndex: 100, padding: '12px' }}>
@@ -1132,7 +1146,7 @@ export default function Page() {
                             <td>{roleName}{person.role === 'admin' && <small style={{ display: 'block', color: '#64748b', fontSize: '11px', lineHeight: 1.5 }}>{permissionSummary(person.is_owner ? null : (person.admin_permissions ?? []))}</small>}</td>
                             <td><span className={`status ${isAct ? 'active' : 'pending'}`}><i />{isAct ? 'معتمد' : 'بانتظار الاعتماد'}</span></td>
                             <td><button aria-label="تبديل" className={`switch ${isAct ? 'on' : ''}`} onClick={() => toggleApproval(person.id, isAct)} disabled={!allowed('approvals')} style={{ opacity: allowed('approvals') ? 1 : 0.4 }}><span /></button></td>
-                            <td style={{ position: 'relative' }}>
+                            <td data-user-menu style={{ position: 'relative' }}>
                               <button className="more-btn" onClick={() => setActiveDropdown(activeDropdown === person.id ? null : person.id)}><MoreHorizontal /></button>
                               {activeDropdown === person.id && (
                                 <div style={{ position: 'absolute', left: '20px', top: '40px', background: 'var(--surface)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', zIndex: 50, padding: '4px', minWidth: '150px', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
