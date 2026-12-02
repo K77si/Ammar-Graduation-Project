@@ -20,6 +20,7 @@ type ToolsProps = {
   onRun: (action: string, payload?: Record<string, string>) => Promise<void>
   resolutionDraft?: string
   showRating?: boolean
+  claimHint?: string
 }
 
 export function TicketTools(props: ToolsProps) {
@@ -27,7 +28,7 @@ export function TicketTools(props: ToolsProps) {
   return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} />
 }
 
-function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun, resolutionDraft, showRating }: ToolsProps) {
+function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun, resolutionDraft, showRating, claimHint = '' }: ToolsProps) {
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState(resolutionDraft || ticket.resolution || '')
   const [note, setNote] = useState('')
@@ -48,6 +49,12 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
 
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
+      {staff && !finished && actor === 'technician' && ticket.status === 'مفتوحة' && unassigned && (
+        <div className="ticket-claim-card">
+          <p>{claimHint || 'البلاغ في قائمة الانتظار. استلمه ليُسند إليك.'}</p>
+          {!claimHint && <button type="button" className="ticket-claim" disabled={busy} onClick={() => onRun('claim')}>استلام البلاغ</button>}
+        </div>
+      )}
       <div className="ticket-times">
         <div>
           <span>وقت الفتح</span>
@@ -103,11 +110,8 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
         </Box>
       )}
 
-      {staff && !finished && (
+      {staff && !finished && !(actor === 'technician' && ticket.status === 'مفتوحة' && unassigned) && (
         <Box title="العمل على البلاغ">
-          {actor === 'technician' && ticket.status === 'مفتوحة' && unassigned && (
-            <button type="button" disabled={busy} onClick={() => onRun('claim')} style={primaryBtn}>استلام البلاغ</button>
-          )}
           {actor === 'technician' && !unassigned && !mine && (
             <p style={muted}>البلاغ مع فني آخر.</p>
           )}

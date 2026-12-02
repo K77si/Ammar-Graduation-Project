@@ -1098,6 +1098,125 @@ details.fold[open] > summary::after {
   font-size: 12px;
 }
 
+.tech-sheet {
+  width: min(760px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+}
+
+.tech-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.tech-sheet-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.tech-sheet-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.tech-sheet-rate {
+  background: var(--field);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tech-sheet-close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tech-sheet-close:hover {
+  background: rgba(124, 58, 237, 0.14);
+  color: var(--accent);
+}
+
+.tech-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.tech-sheet .ticket-meta {
+  margin-bottom: 0;
+}
+
+.tech-sheet .ticket-facts {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.tech-sheet .ticket-tools {
+  margin-bottom: 0;
+}
+
+.ticket-claim-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(124, 58, 237, 0.08);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+}
+
+.ticket-claim-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ticket-claim {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ticket-claim:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .ticket-reply h4 {
   margin: 0 0 4px;
 }

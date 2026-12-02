@@ -69,8 +69,6 @@ export default function TechnicianPage() {
   const [ready, setReady] = useState(false)
   const [activeTab, setActiveTab] = useState('نظرة عامة')
   const [userName, setUserName] = useState('فني الدعم')
-  const [statusPick, setStatusPick] = useState('')
-  const [statusFix, setStatusFix] = useState('')
   const greeting = useGreeting()
   const [userEmail, setUserEmail] = useState('')
   const [userId, setUserId] = useState('')
@@ -337,8 +335,6 @@ export default function TechnicianPage() {
       const meta = readTicketMeta(fresh.title)
       await openTicket({ ...(fresh as TicketItem), title: meta.problem, assigned_to: fresh.assigned_technician || null })
     }
-    setStatusPick('')
-    setStatusFix('')
     setActionMsg(action === 'claim' ? 'تم استلام البلاغ وإسناده إليك.' : action === 'note' ? 'تم حفظ الملاحظة.' : 'تم حفظ الإجراء.')
     fetchQueue(true)
   }
@@ -682,40 +678,19 @@ export default function TechnicianPage() {
 
       {selectedTicket && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedTicket(null) }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-          <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: '720px', maxHeight: '85vh', overflowY: 'auto', color: 'var(--text)' }}>
-            <div className="modal-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', gap: '12px' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+          <div className="tech-sheet" role="dialog" aria-modal="true" aria-labelledby="tech-ticket-title">
+            <div className="tech-sheet-head">
+              <div>
+                <div className="tech-sheet-kicker">
                   <span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(selectedTicket.ticket_number)}</span>
                   <StatusBadge status={selectedTicket.status} />
-                  {asRating(selectedTicket.rating) !== null && <span style={{ background: 'var(--field)', padding: '4px 8px', borderRadius: '8px', fontSize: '12px' }}><b>التقييم:</b> {asRating(selectedTicket.rating)}/5</span>}
+                  {asRating(selectedTicket.rating) !== null && <span className="tech-sheet-rate">التقييم {asRating(selectedTicket.rating)}/5</span>}
                 </div>
-                <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>{selectedTicket.title}</h3>
+                <h3 id="tech-ticket-title">{selectedTicket.title}</h3>
               </div>
-              <button onClick={() => setSelectedTicket(null)} aria-label="إغلاق" title="إغلاق" style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={20} /></button>
+              <button type="button" className="tech-sheet-close" onClick={() => setSelectedTicket(null)} aria-label="إغلاق" title="إغلاق"><X size={18} /></button>
             </div>
-            {selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && (
-              acceptsNewTicket(availability) ? (
-                <button type="button" disabled={savingStatus} onClick={() => void runTicket('claim')} style={{ marginBottom: '12px', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>استلام البلاغ</button>
-              ) : (
-                <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-muted)' }}>حالتك {availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.</p>
-              )
-            )}
-            {selectedTicket.assigned_to === userId && selectedTicket.status !== 'مغلقة' && selectedTicket.status !== 'ملغاة' && (
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
-                <label htmlFor="tech-status" style={{ fontSize: '13px', fontWeight: 700 }}>تغيير الحالة</label>
-                <select id="tech-status" value={statusPick} onChange={(event) => setStatusPick(event.target.value)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid #c4b5fd', borderRadius: '8px', padding: '8px 10px' }}>
-                  <option value="">اختر الحالة</option>
-                  {(selectedTicket.status === 'منجزة' ? ['قيد المعالجة'] : ['قيد المعالجة', 'بانتظار الموظف', 'منجزة', 'مفتوحة']).filter((item) => item !== selectedTicket.status).map((item) => (
-                    <option key={item} value={item}>{item === 'مفتوحة' ? 'إرجاع لقائمة الانتظار' : item}</option>
-                  ))}
-                </select>
-                {statusPick === 'منجزة' && (
-                  <input aria-label="الحل" value={statusFix} onChange={(event) => setStatusFix(event.target.value)} placeholder="اكتب الحل قبل الإنجاز" style={{ flex: 1, minWidth: '180px', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '8px 10px', color: 'inherit' }} />
-                )}
-                <button type="button" disabled={savingStatus || !statusPick || (statusPick === 'منجزة' && statusFix.trim().length < 3)} onClick={() => void runTicket('status', statusPick === 'منجزة' ? { status: statusPick, resolution: statusFix } : { status: statusPick })} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 14px', fontWeight: 700, cursor: 'pointer' }}>حفظ الحالة</button>
-              </div>
-            )}
+            <div className="tech-sheet-body">
             <div className="ticket-meta">
               <div>
                 <b>مقدّم البلاغ</b>
@@ -728,7 +703,7 @@ export default function TechnicianPage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: actionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating onRun={runTicket} />
+            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating claimHint={selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && !acceptsNewTicket(availability) ? `حالتك ${availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.` : ''} onRun={runTicket} />
             {similarSolved.length > 0 && (
               <details className="fold" style={{ border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '10px 12px', margin: '0 0 12px' }}>
                 <summary>حلول بلاغات مشابهة ({similarSolved.length})</summary>
@@ -776,6 +751,7 @@ export default function TechnicianPage() {
             </div>
             <TicketHistory events={events} />
             <div style={{ marginTop: '1rem' }}><TicketFiles ticketId={selectedTicket.id} canUpload={selectedTicket.status !== 'ملغاة'} /></div>
+            </div>
           </div>
         </div>
       )}
