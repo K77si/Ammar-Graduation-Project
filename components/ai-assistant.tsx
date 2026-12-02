@@ -175,6 +175,7 @@ export function AiAssistant({
   const askedRef = useRef(false)
   const pendingSecret = useRef('')
   const chatEpoch = useRef(0)
+  const viewEpoch = useRef(0)
   const transcriptRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -295,7 +296,26 @@ export function AiAssistant({
     return () => { alive = false }
   }, [supabase])
 
+  const backHome = () => {
+    viewEpoch.current += 1
+    chatEpoch.current += 1
+    setLoading(false)
+    setThread([])
+    setReply(null)
+    setLastQuestion('')
+    setAsked('')
+    setQuestion('')
+    setDraft(null)
+    setError('')
+    setSolved(false)
+    setFiledNo('')
+    setPickQuery('')
+    setImage(null)
+    pendingSecret.current = ''
+  }
+
   const send = async (payload: { question?: string; choice?: string; confirm?: Confirm | null } = {}) => {
+    const epoch = viewEpoch.current
     const typed = (payload.question ?? question).trim()
     const typingSecret = draft?.step === 'password' && !payload.choice && !payload.confirm
     const secret = payload.confirm ? pendingSecret.current : (typingSecret ? typed : '')
@@ -339,6 +359,7 @@ export function AiAssistant({
       access = refreshed.data.session?.access_token || ''
       if (access) response = await post(access)
     }
+    if (epoch !== viewEpoch.current) return
     if (response.status === 401) {
       setLoading(false)
       setStatus({ configured: false, enabled: false, signedIn: false })
@@ -346,6 +367,7 @@ export function AiAssistant({
       return
     }
     const result = await response.json().catch(() => ({ error: 'تعذّر الوصول إلى المساعد الذكي.' }))
+    if (epoch !== viewEpoch.current) return
     setLoading(false)
     if (!response.ok) { setError(result.error || 'تعذّر الوصول إلى المساعد الذكي.'); return }
     if (payload.confirm || payload.choice === 'cancel') pendingSecret.current = ''
@@ -605,6 +627,9 @@ export function AiAssistant({
       <div className="ai-gemini-intro">
         <span className="ai-gemini-mark" aria-hidden="true"><SanadMark size={26} /></span>
         <p>{intro}</p>
+        {!welcome && (
+          <button type="button" className="ai-home" onClick={backHome}>الرئيسية</button>
+        )}
       </div>
       <div className="ai-thread" ref={transcriptRef} role="log" aria-label="محادثة سند">
         {thread.map((turn, index) => (

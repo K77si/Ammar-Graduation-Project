@@ -1008,6 +1008,20 @@ details.fold[open] > summary::after {
   flex: 0 0 auto;
 }
 
+.ai-home {
+  margin-inline-start: auto;
+  background: var(--field);
+  color: inherit;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .ai-gemini-intro p {
   margin: 0;
   font-size: 16px;
