@@ -124,7 +124,7 @@ export function ImportUsersModal({
           <button type="button" onClick={onClose} disabled={!!busy} aria-label="إغلاق" title="إغلاق" style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={20} /></button>
         </div>
         <p style={{ margin: '0 0 12px', color: '#64748b', fontSize: '13px', lineHeight: 1.8 }}>
-          الأعمدة: الاسم الكامل، البريد، رقم الموظف، كلمة المرور، القسم، الدور. البريد يكون قبل {COMPANY_DOMAIN} أو كاملاً. الدور: موظف، رئيس قسم، أو فني دعم. مدير النظام يُضاف من زر إضافة مستخدم.
+          الأعمدة: الاسم الكامل، البريد، رقم الموظف، كلمة المرور، القسم، الدور. رقم الموظف 4 أرقام على الأقل ولا يتكرر. البريد يكون قبل {COMPANY_DOMAIN} أو كاملاً. الدور: موظف، رئيس قسم، أو فني دعم. مدير النظام يُضاف من زر إضافة مستخدم.
         </p>
         <p style={{ margin: '0 0 12px', color: '#64748b', fontSize: '12px', lineHeight: 1.7 }}>
           الأقسام المسجّلة الآن: {departments.length ? departments.join('، ') : 'لا توجد أقسام في الإعدادات بعد.'}

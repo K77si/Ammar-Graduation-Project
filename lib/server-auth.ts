@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { hasAdminPermission, normalizeAdminPermissions } from '@/lib/admin-access'
-import { normalizeDigits } from '@/lib/display'
+import { isEmployeeNumber, normalizeDigits } from '@/lib/display'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
@@ -69,7 +69,7 @@ export async function verifyOwner(identifier: string, password: string) {
   const employeeNumber = normalizeDigits(clean).replace(/\D/g, '')
   const { data } = clean.includes('@')
     ? await lookup.ilike('email', clean).maybeSingle()
-    : /^\d{9}$/.test(employeeNumber)
+    : isEmployeeNumber(employeeNumber)
       ? await lookup.eq('employee_number', employeeNumber).maybeSingle()
       : await lookup.ilike('username', clean).maybeSingle()
   if (!data?.email || !isOwner(data)) {

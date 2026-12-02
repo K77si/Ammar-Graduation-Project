@@ -1,6 +1,6 @@
 import { ADMIN_PERMISSIONS, normalizeAdminPermissions } from '@/lib/admin-access'
 import { writeAudit } from '@/lib/audit'
-import { TECH_DEPARTMENT, departmentLabel, normalizeDigits, passwordError, savedDepartments, storedDepartment } from '@/lib/display'
+import { TECH_DEPARTMENT, departmentLabel, employeeNumberError, normalizeDigits, passwordError, savedDepartments, storedDepartment } from '@/lib/display'
 import { canManage, serviceClient, verifyOwner, type Actor } from '@/lib/server-auth'
 
 const ROLES = new Set(['admin', 'user', 'manager', 'technician', 'department_head'])
@@ -33,9 +33,8 @@ export async function createManagedUser(actor: Actor, body: CreateAccountInput) 
   if (!fullName || !email || !username || !department || !password || !employeeNumber) {
     return { ok: false as const, status: 400, error: 'أكمل جميع البيانات المطلوبة.' }
   }
-  if (!/^\d{9}$/.test(employeeNumber)) {
-    return { ok: false as const, status: 400, error: 'رقم الموظف يجب أن يكون 9 أرقام.' }
-  }
+  const numberError = employeeNumberError(employeeNumber)
+  if (numberError) return { ok: false as const, status: 400, error: numberError }
   if (!ROLES.has(role)) return { ok: false as const, status: 400, error: 'الصلاحية غير مسموحة.' }
 
   let adminPermissions: string[] | null = null

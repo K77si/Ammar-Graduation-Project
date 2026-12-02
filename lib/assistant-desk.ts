@@ -14,6 +14,8 @@ import {
   isTechnicianRole,
   normalizeDigits,
   passwordError,
+  EMPLOYEE_NUMBER_HINT,
+  employeeNumberError,
   passwordRuleText,
   roleLabel,
   statusLabel,
@@ -1364,11 +1366,12 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     if (!/^[a-z0-9._-]{3,30}$/i.test(text)) return say('اسم المستخدم من 3 إلى 30 حرفاً إنجليزياً أو رقماً.', { choices: [CANCEL], draft })
     draft.username = text.toLowerCase()
     draft.step = 'number'
-    return say('اكتب رقم الموظف من 9 أرقام.', { choices: [CANCEL], draft })
+    return say(`اكتب رقم الموظف. ${EMPLOYEE_NUMBER_HINT}`, { choices: [CANCEL], draft })
   }
   if (draft.step === 'number') {
     const employeeNumber = text.replace(/\D/g, '')
-    if (!/^\d{9}$/.test(employeeNumber)) return say('رقم الموظف يجب أن يكون 9 أرقام.', { choices: [CANCEL], draft })
+    const numberError = employeeNumberError(employeeNumber)
+    if (numberError) return say(numberError, { choices: [CANCEL], draft })
     draft.employeeNumber = employeeNumber
     draft.step = 'password'
     return say(`اكتب كلمة المرور في حقل كلمة المرور. الشروط: ${passwordRuleText(desk.settings.strict_auth)}. لن تُحفظ في المحادثة ولن أعيدها.`, { choices: [CANCEL], draft })
@@ -1516,7 +1519,8 @@ async function execute(actor: Actor, request: Request, desk: Desk, action: strin
     const checked = storedDepartment(role, payload.department)
     if ('error' in checked) return say(checked.error)
     const employeeNumber = (payload.employeeNumber || '').replace(/\D/g, '')
-    if (!/^\d{9}$/.test(employeeNumber)) return say('رقم الموظف يجب أن يكون 9 أرقام.')
+    const numberError = employeeNumberError(employeeNumber)
+    if (numberError) return say(numberError)
     if (!payload.password) return say('اكتب كلمة المرور في الحقل المخصص ثم أكد.')
     const weak = passwordError(payload.password, desk.settings.strict_auth)
     if (weak) return say(weak)

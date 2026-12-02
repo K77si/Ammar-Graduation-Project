@@ -149,6 +149,17 @@ export function randomEmployeeNumber() {
   return String(100000000 + Math.floor(Math.random() * 900000000))
 }
 
+export function isEmployeeNumber(value: string) {
+  return /^\d{4,}$/.test(value)
+}
+
+export function employeeNumberError(value: string) {
+  if (!isEmployeeNumber(value)) return 'رقم الموظف يجب أن يكون 4 أرقام على الأقل.'
+  return ''
+}
+
+export const EMPLOYEE_NUMBER_HINT = '4 أرقام على الأقل، ولا يُعطى لموظف آخر.'
+
 export function passwordRuleText(strict = false) {
   if (strict) return '8 أحرف على الأقل، منها حرف واحد على الأقل ورقم واحد على الأقل.'
   return '6 أحرف على الأقل، ولا يُشترط رقم. كلمة 123456 غير مسموحة.'

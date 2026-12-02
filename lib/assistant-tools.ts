@@ -7,6 +7,8 @@ import {
   TECH_DEPARTMENT,
   departmentLabel,
   isTechnicianRole,
+  employeeNumberError,
+  isEmployeeNumber,
   normalizeDigits,
   passwordError,
   roleLabel,
@@ -60,7 +62,7 @@ const TOOLS: ToolSpec[] = [
   },
   {
     name: 'create_employee',
-    description: 'ينشئ حساب دخول وملف profiles. لمدير يملك صلاحية المستخدمين. الحقول اللازمة: الاسم، البريد، اسم المستخدم، رقم موظف من 9 أرقام، القسم، الدور، وكلمة المرور. إذا نقص حقل فأعد الخطأ واطلبه. لا تخترع كلمة مرور ولا تنشئ مدير نظام من المحادثة.',
+    description: 'ينشئ حساب دخول وملف profiles. لمدير يملك صلاحية المستخدمين. الحقول اللازمة: الاسم، البريد، اسم المستخدم، رقم موظف من 4 أرقام على الأقل، القسم، الدور، وكلمة المرور. إذا نقص حقل فأعد الخطأ واطلبه. لا تخترع كلمة مرور ولا تنشئ مدير نظام من المحادثة.',
     schema: objectSchema({
       full_name: { type: 'string' },
       email: { type: 'string' },
@@ -284,7 +286,7 @@ async function createEmployee(actor: Actor, raw: unknown): Promise<ToolOutput> {
     fullName.length < 3 ? 'الاسم' : '',
     email ? '' : 'البريد',
     username ? '' : 'اسم المستخدم',
-    /^\d{9}$/.test(employeeNumber) ? '' : 'رقم الموظف من 9 أرقام',
+    isEmployeeNumber(employeeNumber) ? '' : 'رقم الموظف من 4 أرقام على الأقل',
     department ? '' : 'القسم',
     password ? '' : 'كلمة المرور'
   ].filter(Boolean)
@@ -420,7 +422,8 @@ async function updateEmployee(actor: Actor, raw: unknown): Promise<ToolOutput> {
   }
   const employeeNumber = normalizeDigits(textField(input.employee_number)).replace(/\D/g, '')
   if (textField(input.employee_number)) {
-    if (!/^\d{9}$/.test(employeeNumber)) return { ok: false, error: 'رقم الموظف يجب أن يكون 9 أرقام.' }
+    const numberError = employeeNumberError(employeeNumber)
+    if (numberError) return { ok: false, error: numberError }
     const { data: sameNumber } = await serviceClient().from('profiles').select('id').eq('employee_number', employeeNumber).neq('id', person.id).maybeSingle()
     if (sameNumber) return { ok: false, error: 'رقم الموظف مستخدم لحساب آخر.' }
     patch.employee_number = employeeNumber

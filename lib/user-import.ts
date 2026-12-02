@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs'
-import { COMPANY_DOMAIN, TECH_DEPARTMENT, departmentLabel, normalizeDigits, passwordError, storedDepartment } from '@/lib/display'
+import { COMPANY_DOMAIN, TECH_DEPARTMENT, departmentLabel, employeeNumberError, normalizeDigits, passwordError, storedDepartment } from '@/lib/display'
 import type { ImportRow } from '@/lib/user-import-types'
 
 export type { ImportRow } from '@/lib/user-import-types'
@@ -172,7 +172,7 @@ function parseIdentity(value: string) {
 
 function rowError(row: ImportRow, roleCell: string) {
   if (!row.fullName) return 'الاسم الكامل مطلوب.'
-  if (!row.employeeNumber || !/^\d{9}$/.test(row.employeeNumber)) return 'رقم الموظف يجب أن يكون 9 أرقام.'
+  if (!row.employeeNumber || employeeNumberError(row.employeeNumber)) return employeeNumberError(row.employeeNumber) || 'رقم الموظف يجب أن يكون 4 أرقام على الأقل.'
   if (!roleCell.trim()) return 'الدور مطلوب.'
   if (!row.role) return 'الدور غير معروف. اكتب: موظف، أو رئيس قسم، أو فني دعم.'
   if (!row.department) return 'القسم مطلوب.'

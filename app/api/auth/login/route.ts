@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { normalizeDigits } from '@/lib/display'
+import { isEmployeeNumber, normalizeDigits } from '@/lib/display'
 import { LOCKED_ERROR, clearFailures, clientIp, recordFailure, tooManyAttempts } from '@/lib/server-auth'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   let email = identifier.toLowerCase()
   if (!identifier.includes('@')) {
     const employeeNumber = normalizeDigits(identifier).replace(/\D/g, '')
-    if (!/^\d{9}$/.test(employeeNumber)) return Response.json({ error: INVALID }, { status: 401 })
+    if (!isEmployeeNumber(employeeNumber)) return Response.json({ error: INVALID }, { status: 401 })
     const { data } = await admin.from('profiles').select('email').eq('employee_number', employeeNumber).maybeSingle()
     if (!data?.email) {
       const key = `login:${employeeNumber}`

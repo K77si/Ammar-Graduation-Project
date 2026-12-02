@@ -127,7 +127,7 @@ const STEP_HINT: Record<string, string> = {
   name: 'الاسم الثلاثي',
   email: 'البريد الإلكتروني',
   username: 'اسم المستخدم بالإنجليزية',
-  number: 'رقم الموظف من 9 أرقام',
+  number: '4 أرقام على الأقل',
   password: 'كلمة المرور الجديدة',
   resolution: 'اكتب ماذا تم إصلاحه',
   body: 'نص الملاحظة الداخلية',

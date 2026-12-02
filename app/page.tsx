@@ -17,7 +17,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { KnowledgeEditor } from '@/components/knowledge-editor'
 import { PerformancePanel, ticketsOpenedInRange, type AnalyticsRange } from '@/components/performance-panel'
 import { ADMIN_PERMISSIONS, grantedPermissions, hasAdminPermission, permissionSummary } from '@/lib/admin-access'
-import { statusLabel, COMPANY_DOMAIN, TECH_DEPARTMENT, asRating, departmentLabel, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { statusLabel, COMPANY_DOMAIN, EMPLOYEE_NUMBER_HINT, TECH_DEPARTMENT, asRating, departmentLabel, employeeNumberError, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
@@ -579,7 +579,8 @@ export default function Page() {
     if ('error' in departmentResult) { setModalError(departmentResult.error); return }
     const generatedEmail = cleanUsername + COMPANY_DOMAIN
     const employeeNumber = normalizeDigits(newEmployeeNumber).replace(/\D/g, '')
-    if (!/^\d{9}$/.test(employeeNumber)) { setModalError('رقم الموظف يجب أن يكون 9 أرقام.'); return }
+    const numberError = employeeNumberError(employeeNumber)
+    if (numberError) { setModalError(numberError); return }
     const [{ data: sameEmail }, { data: sameNumber }] = await Promise.all([
       supabase.from('profiles').select('id').ilike('email', generatedEmail).maybeSingle(),
       supabase.from('profiles').select('id').eq('employee_number', employeeNumber).maybeSingle()
@@ -650,7 +651,8 @@ export default function Page() {
     const departmentResult = storedDepartment(editRole, isTechnicianRole(editRole) ? TECH_DEPARTMENT : editDepartment)
     if ('error' in departmentResult) { setEditError(departmentResult.error); return }
     const employeeNumber = normalizeDigits(editEmployeeNumber).replace(/\D/g, '')
-    if (!/^\d{9}$/.test(employeeNumber)) { setEditError('رقم الموظف يجب أن يكون 9 أرقام.'); return }
+    const numberError = employeeNumberError(employeeNumber)
+    if (numberError) { setEditError(numberError); return }
     const { data: sameNumber } = await supabase.from('profiles').select('id').eq('employee_number', employeeNumber).neq('id', editUserId).maybeSingle()
     if (sameNumber) { setEditError('رقم الموظف مستخدم لحساب آخر.'); return }
     setEditing(true)
@@ -1434,8 +1436,8 @@ export default function Page() {
               </div>
               <div>
                 <label htmlFor="add-number" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>رقم الموظف</label>
-                <input id="add-number" inputMode="numeric" required value={newEmployeeNumber} onChange={(e) => setNewEmployeeNumber(e.target.value)} placeholder="445213615" maxLength={9} style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', direction: 'ltr', textAlign: 'left' }} dir="ltr" />
-                <small style={{ color: '#94a3b8', fontSize: '11px', marginTop: '4px', display: 'block' }}>9 أرقام، ولا يُعطى لموظف آخر.</small>
+                <input id="add-number" inputMode="numeric" required value={newEmployeeNumber} onChange={(e) => setNewEmployeeNumber(e.target.value)} placeholder="4452" style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', direction: 'ltr', textAlign: 'left' }} dir="ltr" />
+                <small style={{ color: '#94a3b8', fontSize: '11px', marginTop: '4px', display: 'block' }}>{EMPLOYEE_NUMBER_HINT}</small>
               </div>
               <div>
                 <label htmlFor="add-password" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>كلمة المرور الأولية (مؤقتة)</label>
@@ -1507,7 +1509,8 @@ export default function Page() {
               </div>
               <div>
                 <label htmlFor="edit-number" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>رقم الموظف</label>
-                <input id="edit-number" inputMode="numeric" required value={editEmployeeNumber} onChange={(e) => setEditEmployeeNumber(e.target.value)} maxLength={9} dir="ltr" style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', direction: 'ltr', textAlign: 'left' }} />
+                <input id="edit-number" inputMode="numeric" required value={editEmployeeNumber} onChange={(e) => setEditEmployeeNumber(e.target.value)} placeholder="4452" dir="ltr" style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', direction: 'ltr', textAlign: 'left' }} />
+                <small style={{ color: '#94a3b8', fontSize: '11px', marginTop: '4px', display: 'block' }}>{EMPLOYEE_NUMBER_HINT}</small>
               </div>
               {allowed('reset_password') && <div>
                 <label htmlFor="edit-password" style={{ display: 'block', fontSize: '13px', marginBottom: '6px', color: '#8b5cf6' }}><Lock size={14} style={{ display: 'inline', marginLeft: '6px' }} /> إعادة تعيين كلمة المرور</label>
