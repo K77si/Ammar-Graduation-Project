@@ -138,8 +138,13 @@ function problemOf(row: Row) {
 
 function lineOf(row: Row, actorId: string, names: Map<string, string>) {
   const who = !row.assigned_technician ? 'غير مسند' : row.assigned_technician === actorId ? 'مسند لك' : (names.get(row.assigned_technician) || 'مسند لفني')
-  const bits = [statusLabel(row.status), row.priority === 'عاجل' ? 'عاجل' : 'عادي', row.is_outage ? 'تعطل قسم' : '', row.is_private ? 'خاص' : '', who].filter(Boolean)
-  return `${formatTicketNo(row.ticket_number)} ${problemOf(row).slice(0, 60)} — ${bits.join(' — ')}`
+  const tag = row.priority === 'عاجل' ? 'عاجل' : ''
+  const no = formatTicketNo(row.ticket_number)
+  const status = statusLabel(row.status)
+  const problem = problemOf(row).slice(0, 80)
+  const marks = [tag, row.is_outage ? 'تعطل قسم' : '', row.is_private ? 'خاص' : '', who].filter(Boolean)
+  const meta = marks.length ? `${status} · ${marks.join(' · ')}` : status
+  return `${no}\n${meta}\n${problem}`
 }
 
 function listLines(rows: Row[], actorId: string, names: Map<string, string>, title: string) {
