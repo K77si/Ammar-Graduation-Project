@@ -604,13 +604,236 @@ html.dark body {
   font-size: 12px;
 }
 
+/* sanad-portal-shape-v20251203 */
+
 table.tech-queue {
   width: 100%;
+  table-layout: fixed;
 }
 
 table.tech-queue th,
 table.tech-queue td {
   white-space: normal;
+  vertical-align: middle;
+}
+
+.tech-queue-wrap {
+  width: 100%;
+  overflow-x: visible;
+}
+
+table.tech-queue col.tech-queue-col-no {
+  width: 7.5%;
+}
+
+table.tech-queue col.tech-queue-col-problem {
+  width: 36%;
+}
+
+table.tech-queue col.tech-queue-col-requester {
+  width: 24%;
+}
+
+table.tech-queue col.tech-queue-col-status {
+  width: 17%;
+}
+
+table.tech-queue col.tech-queue-col-priority {
+  width: 11%;
+}
+
+table.tech-queue tbody tr {
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s ease;
+}
+
+table.tech-queue tbody tr:hover {
+  background: rgba(139, 92, 246, 0.05);
+}
+
+table.tech-queue tbody tr.tech-queue-row--late {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+table.tech-queue tbody tr.tech-queue-row--late:hover {
+  background: rgba(239, 68, 68, 0.09);
+}
+
+.tech-queue-no-cell {
+  width: 7.5rem;
+}
+
+.tech-queue-problem-cell {
+  min-width: 0;
+  max-width: none;
+}
+
+.tech-queue-problem {
+  margin: 0;
+  font-weight: 800;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: isolate;
+}
+
+.tech-queue-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tech-queue-tag {
+  color: #64748b;
+}
+
+.tech-queue-tag--outage {
+  color: #b45309;
+}
+
+.tech-queue-tag--late {
+  color: #ef4444;
+}
+
+.tech-queue-tag--wait {
+  color: #9333ea;
+}
+
+.tech-queue-requester-cell {
+  min-width: 0;
+}
+
+.tech-queue-requester {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.tech-queue-requester-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tech-queue-requester-line b {
+  font-weight: 800;
+}
+
+.tech-queue-requester-dept {
+  margin-inline-start: 4px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.tech-queue-requester-dept::before {
+  content: '·';
+  margin-inline-end: 4px;
+}
+
+.tech-queue-requester-no {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.tech-queue-pill-cell {
+  white-space: nowrap;
+}
+
+.employee-portal-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.employee-portal-title-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.employee-portal-new-btn,
+.employee-portal-outage-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.employee-portal-new-btn {
+  background: #8b5cf6;
+  color: #fff;
+}
+
+.employee-portal-outage-btn {
+  background: #b45309;
+  color: #fff;
+}
+
+.employee-tickets-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow-x: visible;
+}
+
+table.employee-tickets-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.82rem;
+}
+
+table.employee-tickets-table th,
+table.employee-tickets-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+table.employee-tickets-table tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+table.employee-tickets-table tbody tr:hover {
+  background: rgba(139, 92, 246, 0.05);
+}
+
+table.employee-tickets-table col.employee-col-no {
+  width: 14%;
+}
+
+table.employee-tickets-table col.employee-col-problem {
+  width: 46%;
+}
+
+table.employee-tickets-table col.employee-col-status {
+  width: 20%;
+}
+
+table.employee-tickets-table col.employee-col-worker,
+table.employee-tickets-table col.employee-col-priority {
+  width: 20%;
 }
 
 .page-heading h1 {
@@ -1918,6 +2141,16 @@ details.fold[open] > summary::after {
 
 .ai-gemini:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts > .ai-gemini-group {
   min-width: 0;
+}
+
+.ai-gemini[data-persona='user']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 880px) {
+  .ai-gemini[data-persona='user']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ai-gemini[data-persona='technician']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts {

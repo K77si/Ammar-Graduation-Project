@@ -460,6 +460,10 @@ export default function TechnicianPage() {
   }, [myAnalyticsTickets])
   const finishedInPeriod = myAnalyticsTickets.filter((ticket) => ticket.status === 'منجزة' || ticket.status === 'مغلقة').length
   const stillMine = tickets.filter((ticket) => ticket.assigned_to === userId && isActive(ticket.status)).length
+  const myActiveOverview = useMemo(
+    () => tickets.filter((ticket) => ticket.assigned_to === userId && isActive(ticket.status)),
+    [tickets, userId]
+  )
   const ratingValues = myAnalyticsTickets.flatMap((ticket) => typeof ticket.rating === 'number' && ticket.rating >= 1 && ticket.rating <= 5 ? [ticket.rating] : [])
   const averageRating = ratingValues.length ? (ratingValues.reduce((sum, value) => sum + value, 0) / ratingValues.length).toFixed(1) : null
 
@@ -632,6 +636,34 @@ export default function TechnicianPage() {
                 <Stat icon={<Check />} label="المنجزة والمغلقة" value={doneCount.toString()} sub="انتهى العمل عليها" onClick={() => goTickets('المنجزة والمغلقة')} />
                 <Stat icon={<Activity />} label="إجمالي البلاغات" value={totalTickets.toString()} sub="كل البلاغات المسجلة" onClick={() => goTickets('الكل')} />
               </div>
+              {myActiveOverview.length > 0 && (
+                <section className="panel users-panel" style={{ marginBottom: '20px' }}>
+                  <PanelHeader icon={<Wrench />} title="بلاغاتك النشطة" action="" />
+                  <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-muted)' }}>المُسندة إليك ولم تُغلق بعد.</p>
+                  <div className="table-scroll">
+                    <table className="tech-queue">
+                      <thead>
+                        <tr>
+                          <th>رقم البلاغ</th>
+                          <th>المشكلة</th>
+                          <th>الأهمية</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {myActiveOverview.map((ticket) => (
+                          <tr key={ticket.id} onClick={() => openTicket(ticket)} style={{ cursor: 'pointer' }}>
+                            <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
+                            <td className="tech-queue-problem-cell">
+                              <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                            </td>
+                            <td><PriorityBadge priority={ticket.priority} /></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
               <div className="dashboard-grid">
                 <section className="panel copilot">
                   <PanelHeader icon={<Wrench />} title="من أين تبدأ" action="" />
@@ -639,27 +671,35 @@ export default function TechnicianPage() {
                     <div className="ai-orb"><Ticket /></div>
                     <div>
                       <strong>{openCount > 0 ? 'توجد بلاغات في قائمة الانتظار' : 'لا توجد بلاغات في قائمة الانتظار'}</strong>
-                      <p>{`البلاغات المفتوحة: ${openCount} (العاجلة منها: ${urgentOpen}). قيد المعالجة: ${progressCount}.`}</p>
+                      {openCount > 0 ? (
+                        <p>
+                          {`البلاغات المفتوحة: ${openCount} (العاجلة منها: ${urgentOpen}). قيد المعالجة: ${progressCount}.`}
+                          {delayedCount > 0 ? ` البلاغات المتأخرة: ${delayedCount}.` : ' تعطل الأقسام أولاً، ثم العاجل، ثم الأقدم.'}
+                        </p>
+                      ) : (
+                        <p>{myCount > 0 ? `ما زال بيدك ${myCount} بلاغاً نشطاً.` : 'لا توجد بلاغات مُسندة إليك حالياً.'}</p>
+                      )}
                     </div>
                   </div>
-                  {delayedCount > 0 && (
+                  {openCount > 0 ? (
                     <div className="suggestion">
-                      <div className="suggestion-icon" style={{ color: '#ef4444' }}><Info /></div>
+                      <div className="suggestion-icon"><Ticket /></div>
                       <div>
-                        <b style={{ color: '#ef4444' }}>البلاغات المتأخرة: {delayedCount}</b>
-                        <p>مضى عليها أكثر من يوم دون أن يستلمها فني.</p>
-                        <button className="text-btn" onClick={() => goTickets('مفتوحة')}>فتح البلاغات المفتوحة <ArrowDownLeft /></button>
+                        <b>البلاغات التالية في الطابور</b>
+                        <p>افتح قائمة الانتظار لاستلام بلاغ أو متابعته.</p>
+                        <button className="text-btn" onClick={() => goTickets('مفتوحة')}>فتح قائمة الانتظار <ArrowDownLeft /></button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="suggestion">
+                      <div className="suggestion-icon"><Wrench /></div>
+                      <div>
+                        <b>تابع ما بيدك</b>
+                        <p>راجع بلاغاتك المُسندة إليك من تبويب بلاغاتي.</p>
+                        <button type="button" className="text-btn" onClick={() => { setActiveTab('بلاغاتي'); setMenu(false) }}>بلاغاتي ({myCount}) <ArrowDownLeft /></button>
                       </div>
                     </div>
                   )}
-                  <div className="suggestion">
-                    <div className="suggestion-icon"><Ticket /></div>
-                    <div>
-                      <b>ترتيب العمل</b>
-                      <p>تعطل الأقسام أولاً، ثم العاجل، ثم الأقدم.</p>
-                      <button className="text-btn" onClick={() => goTickets('مفتوحة')}>فتح قائمة الانتظار <ArrowDownLeft /></button>
-                    </div>
-                  </div>
                 </section>
               </div>
             </>
@@ -835,8 +875,15 @@ function TicketTable({ loading, tickets, names, numbers, departments, onOpen, sh
   if (loading) return <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
   if (tickets.length === 0) return <div className="empty-state">{emptyText || 'لا توجد بلاغات مسجلة حالياً.'}</div>
   return (
-    <div className="table-scroll">
+    <div className="tech-queue-wrap">
       <table className="tech-queue">
+        <colgroup>
+          <col className="tech-queue-col-no" />
+          <col className="tech-queue-col-problem" />
+          <col className="tech-queue-col-requester" />
+          {showStatus && <col className="tech-queue-col-status" />}
+          <col className="tech-queue-col-priority" />
+        </colgroup>
         <thead>
           <tr>
             <th>رقم البلاغ</th>
@@ -852,30 +899,32 @@ function TicketTable({ loading, tickets, names, numbers, departments, onOpen, sh
             const requesterDept = ticket.affected_department || (ticket.user_id ? (departments?.[ticket.user_id] || '') : '')
             const late = isDelayed(ticket)
             const number = ticket.user_id ? numbers?.[ticket.user_id] : ''
+            const deptLabel = requesterDept && requesterDept !== 'غير محدد' ? requesterDept : ''
             return (
-              <tr key={ticket.id} onClick={() => onOpen(ticket)} style={{ cursor: 'pointer', background: late ? 'rgba(239, 68, 68, 0.06)' : undefined }}>
-                <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
-                <td className="cell-wrap">
-                  <b>{ticket.title}</b>
-                  <span style={{ display: 'flex', gap: '6px', marginTop: '4px', fontSize: '11px', fontWeight: 700 }}>
-                    {ticket.is_outage && <span style={{ color: '#b45309' }}>بلاغ قسم</span>}
-                    {ticket.is_private && <span style={{ color: '#64748b' }}>خاص</span>}
-                    {late && <span style={{ color: '#ef4444' }}>متأخر</span>}
-                    {sanadReplied?.[ticket.id] && <span className="sanad-reply-mark">رد بسند</span>}
-                  </span>
+              <tr key={ticket.id} className={late ? 'tech-queue-row--late' : undefined} onClick={() => onOpen(ticket)}>
+                <td className="tech-queue-no-cell"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
+                <td className="tech-queue-problem-cell">
+                  <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                  {(ticket.is_outage || ticket.is_private || late || sanadReplied?.[ticket.id]) && (
+                    <span className="tech-queue-tags">
+                      {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
+                      {ticket.is_private && <span className="tech-queue-tag">خاص</span>}
+                      {late && <span className="tech-queue-tag tech-queue-tag--late">متأخر</span>}
+                      {sanadReplied?.[ticket.id] && <span className="sanad-reply-mark">رد بسند</span>}
+                    </span>
+                  )}
                 </td>
-                <td>
-                  <div className="person tech-person">
-                    <div className="avatar violet">{requester.slice(0, 2)}</div>
-                    <div>
+                <td className="tech-queue-requester-cell">
+                  <div className="tech-queue-requester">
+                    <span className="tech-queue-requester-line">
                       <b>{requester}</b>
-                      {requesterDept && requesterDept !== 'غير محدد' && <small>{requesterDept}</small>}
-                      {number && <small className="tech-person-no" dir="ltr">{number}</small>}
-                    </div>
+                      {deptLabel ? <span className="tech-queue-requester-dept">{deptLabel}</span> : null}
+                    </span>
+                    {number ? <span className="tech-queue-requester-no" dir="ltr">{number}</span> : null}
                   </div>
                 </td>
-                {showStatus && <td><StatusBadge status={ticket.status} /></td>}
-                <td><PriorityBadge priority={ticket.priority} /></td>
+                {showStatus && <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} /></td>}
+                <td className="tech-queue-pill-cell"><PriorityBadge priority={ticket.priority} /></td>
               </tr>
             )
           })}
@@ -894,7 +943,7 @@ function PanelHeader({ icon, title }: { icon: React.ReactNode; title: string; ac
 }
 
 function Stat({ icon, label, value, sub, onClick }: { icon: React.ReactNode; label: string; value: string; sub: string; onClick: () => void }) {
-  return <button type="button" className="stat-card" onClick={onClick}><div className="stat-icon">{icon}</div><span className="stat-delta up">{sub}</span><small>{label}</small><strong>{value}</strong><span className="stat-caption">اضغط لفتح القائمة</span></button>
+  return <button type="button" className="stat-card" onClick={onClick} aria-label={`${label}: ${value}. ${sub}`}><div className="stat-icon">{icon}</div><span className="stat-delta up">{sub}</span><small>{label}</small><strong>{value}</strong></button>
 }
 
 function ProgressBar({ label, count, total, color }: { label: string; count: number; total: number; color: string }) {

@@ -9,7 +9,7 @@ import { PriorityBadge, StatusBadge } from '@/components/status-badge'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
-import { departmentLabel, statusLabel, formatTicketNo, formatTicketWhen, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { departmentLabel, statusLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges } from '@/lib/ticket-thread'
@@ -585,10 +585,20 @@ export default function EmployeePage() {
 
       {/* رأس الصفحة */}
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '1.5rem 0', borderBottom: `1px solid ${'var(--border)'}`, position: 'relative', zIndex: 50 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 280px', minWidth: 0 }}>
           <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center' }}><SanadMark size={36} /></div>
-          <div>
-            <h1 style={{ fontSize: '18px', margin: 0, color: 'var(--text)' }}>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="employee-portal-title-row">
+              <h1 style={{ fontSize: '18px', margin: 0, color: 'var(--text)' }}>{isHead ? 'بوابة رئيس القسم' : 'بوابة الموظف'}</h1>
+              <div className="employee-portal-title-actions">
+                {isHead && (
+                  <button type="button" onClick={() => openNewTicket(true)} className="employee-portal-outage-btn">الإبلاغ عن تعطل القسم</button>
+                )}
+                <button type="button" onClick={() => openNewTicket(false)} className="employee-portal-new-btn">
+                  <PlusCircle size={16} aria-hidden="true" /> تقديم بلاغ جديد
+                </button>
+              </div>
+            </div>
             <p className="day-greeting" style={{ ...greetingStyle, fontSize: '15px' }}>{greeting}، {userName}</p>
             {employeeNumber && <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed' }}>{employeeNumber}</b></p>}
           </div>
@@ -637,17 +647,9 @@ export default function EmployeePage() {
           </div>
         ) : (
         <>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--text)' }}>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: 1.7, margin: '6px 0 0' }}>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {isHead && <button onClick={() => openNewTicket(true)} style={{ background: '#b45309', color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 18px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer' }}>الإبلاغ عن تعطل القسم</button>}
-            <button onClick={() => openNewTicket(false)} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 18px', fontSize: '14px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-              <PlusCircle size={16} /> تقديم بلاغ جديد
-            </button>
-          </div>
+        <div>
+          <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: 'var(--text)', margin: 0 }}>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', lineHeight: 1.7, margin: '6px 0 0' }}>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
 
         {awaitingMe.length > 0 && (
@@ -659,10 +661,10 @@ export default function EmployeePage() {
           </div>
         )}
 
-        {openOutages.length > 0 && (
+        {isHead && openOutages.length > 0 && (
           <div style={{ background: 'rgba(180, 83, 9, 0.12)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: 'var(--text)' }}>
             <b>يوجد بلاغ مفتوح عن تعطل القسم. </b>
-            {isHead ? 'يعمل الفنيون عليه، ويمكنك متابعته من هنا.' : 'تابِعه بدلاً من فتح بلاغ جديد عن العطل نفسه.'}
+            يعمل الفنيون عليه، ويمكنك متابعته من هنا.
             {openOutages.map((ticket) => (
               <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {statusLabel(ticket.status)}</button>
             ))}
@@ -677,6 +679,16 @@ export default function EmployeePage() {
                 <span key={item.label} style={{ background: 'var(--field)', borderRadius: '10px', padding: '8px 12px', fontSize: '13px', color: 'var(--text)' }}>{item.label}: <b>{item.value}</b></span>
               ))}
             </div>
+          </div>
+        )}
+
+        {!isHead && openOutages.length > 0 && (
+          <div style={{ background: 'rgba(180, 83, 9, 0.12)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: 'var(--text)' }}>
+            <b>يوجد بلاغ مفتوح عن تعطل القسم. </b>
+            تابِعه بدلاً من فتح بلاغ جديد عن العطل نفسه.
+            {openOutages.map((ticket) => (
+              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {statusLabel(ticket.status)}</button>
+            ))}
           </div>
         )}
 
@@ -708,43 +720,45 @@ export default function EmployeePage() {
         />
 
         {/* الجدول */}
-        <div id="employee-tickets" style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', overflowX: 'auto' }}>
+        <div id="employee-tickets" className="employee-tickets-panel">
           {loading ? (
             <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : visibleTickets.length === 0 ? (
             <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>{ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}</div>
           ) : (
-            <table className="ticket-cards" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
+            <table className={`ticket-cards employee-tickets-table${isHead ? ' employee-tickets-table--head' : ''}`}>
+              <colgroup>
+                <col className="employee-col-no" />
+                <col className="employee-col-problem" />
+                <col className="employee-col-status" />
+                <col className={isHead ? 'employee-col-priority' : 'employee-col-worker'} />
+              </colgroup>
               <thead>
-                <tr style={{ borderBottom: `1px solid ${'var(--border)'}`, color: 'var(--text-muted)', fontSize: '13px' }}>
-                  <th style={{ padding: '12px 16px' }}>رقم البلاغ</th>
-                  {isHead && <th style={{ padding: '12px 16px' }}>مقدّم البلاغ</th>}
-                  <th style={{ padding: '12px 16px' }}>المشكلة</th>
-                  <th style={{ padding: '12px 16px' }}>نوع العطل</th>
-                  <th style={{ padding: '12px 16px' }}>الفني</th>
-                  <th style={{ padding: '12px 16px' }}>الحالة</th>
-                  <th style={{ padding: '12px 16px' }}>الأهمية</th>
-                  <th style={{ padding: '12px 16px' }}>التاريخ والوقت</th>
+                <tr>
+                  <th>رقم البلاغ</th>
+                  <th>المشكلة</th>
+                  <th>الحالة</th>
+                  <th>{isHead ? 'الأهمية' : 'يعمل عليها'}</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleTickets.map(t => (
-                  <tr key={t.id} onClick={() => openTicket(t)} style={{ borderBottom: `1px solid ${'var(--border)'}`, fontSize: '14px', color: 'var(--text)', cursor: 'pointer', transition: 'background 0.2s' }}>
-                    <td className="card-no" style={{ padding: '14px 16px' }}><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
-                    {isHead && <td data-label="مقدّم البلاغ" style={{ padding: '14px 16px' }}>{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>}
-                    <td className="cell-wrap card-title" style={{ padding: '14px 16px', fontWeight: 'bold', color: 'var(--text)' }}>
-                      {t.title}
-                      <span style={{ display: 'flex', gap: '6px', marginTop: '4px', fontSize: '11px', fontWeight: 700 }}>
-                        {t.status === 'بانتظار الموظف' && t.user_id === userId && <span style={{ color: '#9333ea' }}>مطلوب ردك</span>}
-                        {t.is_outage && <span style={{ color: '#b45309' }}>بلاغ قسم</span>}
-                        {t.is_private && <span style={{ color: '#64748b' }}>خاص</span>}
-                      </span>
+                {visibleTickets.map((t) => (
+                  <tr key={t.id} onClick={() => openTicket(t)}>
+                    <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
+                    <td className="tech-queue-problem-cell">
+                      <p className="tech-queue-problem" dir="auto">{t.title}</p>
+                      {(t.status === 'بانتظار الموظف' && t.user_id === userId) || t.is_outage || t.is_private ? (
+                        <span className="tech-queue-tags">
+                          {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
+                          {t.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
+                          {t.is_private && <span className="tech-queue-tag">خاص</span>}
+                        </span>
+                      ) : null}
                     </td>
-                    <td data-label="نوع العطل" style={{ padding: '14px 16px' }}>{t.fault_type || '—'}</td>
-                    <td data-label="الفني" style={{ padding: '14px 16px' }}>{t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني')}</td>
-                    <td data-label="الحالة" style={{ padding: '14px 16px' }}><StatusBadge status={t.status} /></td>
-                    <td data-label="الأهمية" style={{ padding: '14px 16px' }}><PriorityBadge priority={t.priority} /></td>
-                    <td data-label="التاريخ" style={{ padding: '14px 16px', fontSize: '12px', color: 'var(--text-muted)' }}>{formatTicketWhen(t.created_at)}</td>
+                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
+                    <td className="tech-queue-pill-cell">
+                      {isHead ? <PriorityBadge priority={t.priority} /> : (t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني'))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
