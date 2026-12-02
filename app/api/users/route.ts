@@ -1,9 +1,8 @@
-import { TECH_DEPARTMENT, departmentLabel, normalizeDigits, passwordError, savedDepartments, storedDepartment } from '@/lib/display'
 import { ADMIN_PERMISSIONS, normalizeAdminPermissions } from '@/lib/admin-access'
+import { createManagedUser } from '@/lib/create-account'
+import { passwordError, storedDepartment } from '@/lib/display'
 import { writeAudit } from '@/lib/audit'
 import { canManage, getActor, isOwner, serviceClient, verifyOwner } from '@/lib/server-auth'
-
-const ROLES = new Set(['admin', 'user', 'manager', 'technician', 'department_head'])
 
 export async function POST(request: Request) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return Response.json({ error: 'مفتاح الخدمة غير مضبوط على الخادم.' }, { status: 500 })
@@ -23,96 +22,9 @@ export async function POST(request: Request) {
     ownerPassword?: string
     permissions?: string[]
   } | null
-  const fullName = body?.fullName?.trim() || ''
-  const email = body?.email?.trim().toLowerCase() || ''
-  const username = body?.username?.trim().toLowerCase() || ''
-  const employeeNumber = normalizeDigits(body?.employeeNumber || '').replace(/\D/g, '')
-  const requestedDepartment = body?.department?.trim() || ''
-  const role = (body?.role === 'manager' ? 'technician' : body?.role) || 'user'
-  const password = body?.password || ''
-  const departmentResult = storedDepartment(role, requestedDepartment)
-  if ('error' in departmentResult) return Response.json({ error: departmentResult.error }, { status: 400 })
-  const department = departmentResult.department
-  if (!fullName || !email || !username || !department || !password || !employeeNumber) {
-    return Response.json({ error: 'أكمل جميع البيانات المطلوبة.' }, { status: 400 })
-  }
-  if (!/^\d{9}$/.test(employeeNumber)) {
-    return Response.json({ error: 'رقم الموظف يجب أن يكون 9 أرقام.' }, { status: 400 })
-  }
-  if (!ROLES.has(role)) return Response.json({ error: 'الصلاحية غير مسموحة.' }, { status: 400 })
-
-  let adminPermissions: string[] | null = null
-  if (role === 'admin') {
-    const owner = await verifyOwner(body?.ownerUsername || '', body?.ownerPassword || '')
-    if (!owner.ok) return Response.json({ error: owner.error }, { status: 401 })
-    adminPermissions = normalizeAdminPermissions(body?.permissions)
-    if (!adminPermissions || adminPermissions.length === 0) {
-      return Response.json({ error: 'اختر صلاحية واحدة على الأقل لمدير النظام.' }, { status: 400 })
-    }
-  }
-
-  const admin = serviceClient()
-  const [{ data: sameEmail }, { data: sameUsername }, { data: sameNumber }] = await Promise.all([
-    admin.from('profiles').select('id').ilike('email', email).maybeSingle(),
-    admin.from('profiles').select('id').ilike('username', username).maybeSingle(),
-    admin.from('profiles').select('id').eq('employee_number', employeeNumber).maybeSingle()
-  ])
-  if (sameEmail || sameUsername) return Response.json({ error: 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.' }, { status: 400 })
-  if (sameNumber) return Response.json({ error: 'رقم الموظف مستخدم لحساب آخر.' }, { status: 400 })
-  const { data: settings } = await admin.from('system_settings').select('strict_auth, force_password_change, departments').eq('id', 'main_settings').maybeSingle()
-  const weakPassword = passwordError(password, settings?.strict_auth === true)
-  if (weakPassword) return Response.json({ error: weakPassword }, { status: 400 })
-  const knownDepartments = savedDepartments(settings?.departments)
-  if (!knownDepartments.includes(departmentLabel(department)) && department !== TECH_DEPARTMENT) {
-    return Response.json({ error: 'القسم غير موجود في إعدادات الأقسام.' }, { status: 400 })
-  }
-  const approved = role === 'admin' || canManage(actor, 'approvals')
-  const created = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName }
-  })
-  if (created.error || !created.data.user) {
-    const raw = created.error?.message || ''
-    const message = /already|registered|exists/i.test(raw) ? 'هذا البريد مستخدم لحساب آخر.' : (raw || 'تعذر إنشاء حساب الدخول.')
-    return Response.json({ error: message }, { status: 400 })
-  }
-
-  const saved = await admin.from('profiles').upsert({
-    id: created.data.user.id,
-    full_name: fullName,
-    email,
-    username,
-    department,
-    role,
-    is_approved: approved,
-    password: null,
-    temp_password: null,
-    employee_number: employeeNumber,
-    must_change_password: settings?.force_password_change !== false,
-    admin_permissions: adminPermissions
-  })
-  if (saved.error) {
-    await admin.auth.admin.deleteUser(created.data.user.id)
-    const message = saved.error.message.includes('employee_number')
-      ? 'رقم الموظف مستخدم لحساب آخر.'
-      : saved.error.message.toLowerCase().includes('email')
-        ? 'هذا البريد مستخدم لحساب آخر.'
-        : saved.error.message
-    return Response.json({ error: message }, { status: 400 })
-  }
-  const permissionText = adminPermissions
-    ? ADMIN_PERMISSIONS.filter((item) => adminPermissions?.includes(item.key)).map((item) => item.label).join('، ')
-    : ''
-  const auditWarning = await writeAudit(
-    actor.id,
-    role === 'admin' ? 'إنشاء مدير نظام' : 'إنشاء حساب',
-    fullName,
-    role === 'admin' ? `الصلاحيات: ${permissionText}` : role,
-    { source: 'يدوي', targetId: created.data.user.id }
-  )
-  return Response.json({ id: created.data.user.id, employeeNumber, approved, auditWarning })
+  const created = await createManagedUser(actor, body || {})
+  if (!created.ok) return Response.json({ error: created.error }, { status: created.status })
+  return Response.json({ id: created.id, employeeNumber: created.employeeNumber, approved: created.approved, auditWarning: created.auditWarning })
 }
 
 export async function PATCH(request: Request) {

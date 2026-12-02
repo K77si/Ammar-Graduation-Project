@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Activity, AlertTriangle, ArrowDownLeft, Bot, Check, ChevronDown, CircleHelp, FileKey2, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
+  Activity, AlertTriangle, ArrowDownLeft, Bot, Check, ChevronDown, CircleHelp, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
 } from 'lucide-react'
+import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
@@ -16,7 +17,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { KnowledgeEditor } from '@/components/knowledge-editor'
 import { PerformancePanel, ticketsOpenedInRange, type AnalyticsRange } from '@/components/performance-panel'
 import { ADMIN_PERMISSIONS, grantedPermissions, hasAdminPermission, permissionSummary } from '@/lib/admin-access'
-import { statusLabel, TECH_DEPARTMENT, asRating, departmentLabel, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { statusLabel, COMPANY_DOMAIN, TECH_DEPARTMENT, asRating, departmentLabel, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
@@ -166,6 +167,7 @@ export default function Page() {
   const [newRole, setNewRole] = useState('user')
   const [newPassword, setNewPassword] = useState('')
   const [adding, setAdding] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
   const [modalError, setModalError] = useState('')
   const [grantTarget, setGrantTarget] = useState<'add' | 'edit' | null>(null)
   const [ownerUsername, setOwnerUsername] = useState('')
@@ -177,7 +179,6 @@ export default function Page() {
   const [editOriginalRole, setEditOriginalRole] = useState('user')
   const [myPermissions, setMyPermissions] = useState<string[] | null>([])
   const [accessReady, setAccessReady] = useState(false)
-  const COMPANY_DOMAIN = '@company.com'
   const allowed = (key: string) => accessReady && hasAdminPermission(myPermissions, key)
 
   // الإعدادات
@@ -850,6 +851,7 @@ export default function Page() {
             {(activeTab === 'نظرة عامة' || activeTab === 'المستخدمون' || activeTab === 'الاعتمادات') && (
               <div style={{ display: 'flex', gap: '10px' }}>
                 {allowed('users') && <button className="primary-btn" onClick={() => { resetGrant(); setModalError(''); setShowAddModal(true) }}><UserPlus size={16} /> إضافة مستخدم</button>}
+                {allowed('users') && <button className="primary-btn" onClick={() => setShowImportModal(true)}><FileSpreadsheet size={16} /> استيراد من إكسل</button>}
                 <button className="primary-btn" onClick={() => fetchAllData()} disabled={isRefreshing} style={{ background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'جاري التحديث...' : 'تحديث البيانات'}
                 </button>
@@ -1254,6 +1256,15 @@ export default function Page() {
             <button onClick={() => setShowHelpModal(false)} style={{ width: '100%', background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '10px', fontWeight: '600', cursor: 'pointer' }}>إغلاق</button>
           </div>
         </div>
+      )}
+
+      {showImportModal && allowed('users') && (
+        <ImportUsersModal
+          departments={departmentList}
+          authFetch={authFetch}
+          onClose={() => setShowImportModal(false)}
+          onDone={(message, tone) => { showToast(message, tone); fetchAllData() }}
+        />
       )}
 
       {showAddModal && (

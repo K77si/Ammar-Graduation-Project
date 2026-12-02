@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^0.133.0",
     "@supabase/supabase-js": "^2.117.3",
     "ai": "^7.0.156",
+    "exceljs": "^4.4.0",
     "lucide-react": "^1.55.0",
     "next": "16.4.3",
     "react": "19.3.0",

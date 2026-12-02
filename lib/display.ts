@@ -25,6 +25,8 @@ export function formatTicketWhen(value?: string | null) {
 
 export const TECH_DEPARTMENT = 'الدعم التقني'
 
+export const COMPANY_DOMAIN = '@company.com'
+
 export const DEPARTMENTS = [TECH_DEPARTMENT, 'الموارد البشرية', 'المالية', 'الإدارة', 'العمليات', 'التسويق']
 
 export function savedDepartments(value: unknown) {
