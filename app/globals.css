@@ -1258,6 +1258,68 @@ details.fold[open] > summary::after {
   cursor: not-allowed;
 }
 
+.ticket-note-audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ticket-note-audience label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  background: var(--field);
+}
+
+.ticket-note-audience label.is-on {
+  background: rgba(124, 58, 237, 0.12);
+  border-color: rgba(124, 58, 237, 0.35);
+  color: var(--accent);
+}
+
+.ticket-note-audience input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ticket-note-line {
+  margin: 6px 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ticket-note-badge {
+  display: inline-block;
+  margin-inline-end: 6px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ticket-note-badge.is-staff {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+}
+
+.ticket-note-badge.is-admin {
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+}
+
 .ticket-reply h4 {
   margin: 0 0 4px;
 }

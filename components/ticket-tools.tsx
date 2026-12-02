@@ -3,11 +3,12 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt, unpackSitePlace } from '@/lib/display'
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
+import { noteAudienceLabel, packNoteBody, parseTicketNote, visibleTicketNotes, type NoteAudience, type TicketNoteRow } from '@/lib/internal-note'
 import { AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
 type TechnicianOption = { id: string; name: string; availability?: string | null; openCount: number }
 type EventRow = { id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }
-type NoteRow = { id: string; author_name: string; body: string; created_at: string }
+type NoteRow = TicketNoteRow
 
 type ToolsProps = {
   ticket: WorkflowTicket
@@ -32,6 +33,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState(resolutionDraft || ticket.resolution || '')
   const [note, setNote] = useState('')
+  const [noteAudience, setNoteAudience] = useState<NoteAudience>('staff')
   const [assignee, setAssignee] = useState('')
   const [fault, setFault] = useState(ticket.fault_type || 'أخرى')
   const [urgentReason, setUrgentReason] = useState('')
@@ -46,6 +48,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const delayed = isDelayed(ticket)
   const claimedAt = ticketClaimedAt(events)
   const finishedAt = ticketFinishedAt(ticket, events)
+  const visibleNotes = visibleTicketNotes(notes, actor)
 
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
@@ -174,15 +177,35 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
       )}
 
       {staff && (
-        <Fold title={`ملاحظات داخلية${notes.length ? ` (${notes.length})` : ''}`}>
-          <p style={muted}>لا يراها الموظف.</p>
-          {notes.map((item) => (
-            <p key={item.id} style={{ margin: '2px 0', fontSize: '12px' }}><b>{item.author_name}:</b> <OriginBadge source={originOf(null, item.body)} /> {stripOrigin(item.body)}</p>
-          ))}
-          <Row>
-            <input aria-label="ملاحظة داخلية" value={note} onChange={(event) => setNote(event.target.value)} placeholder="ملاحظة للفنيين ومدير النظام" style={field} />
-            <button type="button" disabled={busy || note.trim().length < 2} onClick={async () => { await onRun('note', { body: note }); setNote('') }} style={ghostBtn}>حفظ</button>
-          </Row>
+        <Fold title={`ملاحظات داخلية${visibleNotes.length ? ` (${visibleNotes.length})` : ''}`}>
+          <p style={muted}>مرتبطة بهذا البلاغ. لا يراها الموظف. الفني يرى مشاركة الفريق، ومدير النظام يرى الكل.</p>
+          {visibleNotes.length === 0 ? <p style={muted}>لا توجد ملاحظة بعد.</p> : visibleNotes.map((item) => {
+            const parsed = parseTicketNote(item)
+            return (
+              <p key={item.id} className="ticket-note-line">
+                <span className={`ticket-note-badge is-${parsed.audience}`}>{noteAudienceLabel(parsed.audience)}</span>
+                <b>{item.author_name}:</b> <OriginBadge source={originOf(null, parsed.body)} /> {stripOrigin(parsed.body)}
+              </p>
+            )
+          })}
+          {!finished && (
+            <>
+              <div className="ticket-note-audience" role="radiogroup" aria-label="من يرى الملاحظة">
+                <label className={noteAudience === 'staff' ? 'is-on' : ''}>
+                  <input type="radio" name="note-audience" checked={noteAudience === 'staff'} onChange={() => setNoteAudience('staff')} />
+                  للفنيين ومدير النظام
+                </label>
+                <label className={noteAudience === 'admin' ? 'is-on' : ''}>
+                  <input type="radio" name="note-audience" checked={noteAudience === 'admin'} onChange={() => setNoteAudience('admin')} />
+                  لمدير النظام فقط
+                </label>
+              </div>
+              <Row>
+                <input aria-label="ملاحظة داخلية" value={note} onChange={(event) => setNote(event.target.value)} placeholder={noteAudience === 'admin' ? 'رسالة خاصة لمدير النظام' : 'ملاحظة للفريق التقني'} style={field} />
+                <button type="button" disabled={busy || note.trim().length < 2} onClick={async () => { await onRun('note', { body: packNoteBody(note, noteAudience), audience: noteAudience }); setNote(''); setNoteAudience('staff') }} style={ghostBtn}>حفظ</button>
+              </Row>
+            </>
+          )}
         </Fold>
       )}
     </div>
