@@ -725,7 +725,6 @@ export default function TechnicianPage() {
               <div>
                 <b>يعمل عليها</b>
                 <span>{workerName(selectedTicket)}</span>
-                <small>{formatTicketWhen(selectedTicket.created_at)}</small>
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: actionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}

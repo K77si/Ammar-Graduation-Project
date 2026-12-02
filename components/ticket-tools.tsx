@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { statusLabel } from '@/lib/display'
+import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt } from '@/lib/display'
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
 import { AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
@@ -42,9 +42,25 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const mine = Boolean(ticket.assigned_to) && ticket.assigned_to === userId
   const canWork = actor === 'admin' ? !unassigned : mine
   const delayed = isDelayed(ticket)
+  const claimedAt = ticketClaimedAt(events)
+  const finishedAt = ticketFinishedAt(ticket, events)
 
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
+      <div className="ticket-times">
+        <div>
+          <span>وقت الفتح</span>
+          <b>{formatTicketWhen(ticket.created_at)}</b>
+        </div>
+        <div className={claimedAt ? '' : 'is-empty'}>
+          <span>وقت استلام الفني</span>
+          <b>{formatTicketWhen(claimedAt)}</b>
+        </div>
+        <div className={finishedAt ? '' : 'is-empty'}>
+          <span>وقت الانتهاء</span>
+          <b>{formatTicketWhen(finishedAt)}</b>
+        </div>
+      </div>
       <div className="ticket-facts">
         <Chip label="الأهمية" value={ticket.priority || 'عادي'} tone={ticket.priority === 'عاجل' ? 'danger' : undefined} />
         {ticket.is_outage && <Chip label="النوع" value="بلاغ قسم" tone="warn" />}

@@ -23,6 +23,39 @@ export function formatTicketWhen(value?: string | null) {
   })
 }
 
+export function ticketFinishedAt(
+  ticket: { status?: string | null; resolved_at?: string | null; closed_at?: string | null },
+  events: Array<{ to_status?: string | null; created_at?: string | null }>
+) {
+  if (ticket.status !== 'منجزة' && ticket.status !== 'مغلقة') return null
+  if (ticket.resolved_at) return ticket.resolved_at
+  if (ticket.status === 'مغلقة' && ticket.closed_at) return ticket.closed_at
+  let latest = 0
+  let value = ''
+  events.forEach((event) => {
+    if (event.to_status !== 'منجزة' && event.to_status !== 'مغلقة') return
+    const at = new Date(event.created_at || '').getTime()
+    if (Number.isNaN(at) || at < latest) return
+    latest = at
+    value = event.created_at || ''
+  })
+  return value || null
+}
+
+export function ticketClaimedAt(events: Array<{ from_status?: string | null; to_status?: string | null; note?: string | null; created_at?: string | null }>) {
+  let earliest = Number.POSITIVE_INFINITY
+  let value = ''
+  events.forEach((event) => {
+    const note = (event.note || '').replace(/^سند · /, '')
+    const claimed = (event.from_status === 'مفتوحة' && event.to_status === 'قيد المعالجة') || note.startsWith('الفني:')
+    const at = new Date(event.created_at || '').getTime()
+    if (!claimed || Number.isNaN(at) || at >= earliest) return
+    earliest = at
+    value = event.created_at || ''
+  })
+  return value || null
+}
+
 export const TECH_DEPARTMENT = 'الدعم التقني'
 
 export const COMPANY_DOMAIN = '@company.com'

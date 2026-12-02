@@ -663,6 +663,48 @@ details.fold[open] > summary::after {
   color: #ddd6fe;
 }
 
+.ticket-times {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ticket-times > div {
+  min-width: 0;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--time-tone, var(--accent));
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.ticket-times > div:nth-child(1) { --time-tone: #7c3aed; }
+.ticket-times > div:nth-child(2) { --time-tone: #2563eb; }
+.ticket-times > div:nth-child(3) { --time-tone: #059669; }
+
+.ticket-times span {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ticket-times b {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ticket-times .is-empty b {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .ticket-times { grid-template-columns: 1fr; }
+}
+
 .ticket-facts {
   display: flex;
   flex-wrap: wrap;

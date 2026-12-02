@@ -1295,7 +1295,6 @@ export default function Page() {
               <StatusBadge status={selectedTicket.status} />
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {users.find((person) => person.id === selectedTicket.user_id)?.full_name || 'غير معروف'}{users.find((person) => person.id === selectedTicket.user_id)?.employee_number ? <> · رقم الموظف: <b dir="ltr">{users.find((person) => person.id === selectedTicket.user_id)?.employee_number}</b></> : null}</span>
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>الفني:</b> {selectedTicket.assigneeName || users.find((person) => person.id === selectedTicket.assigned_to)?.full_name || 'بانتظار فني'}</span>
-              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>الوقت:</b> {formatTicketWhen(selectedTicket.created_at)}</span>
               {asRating(selectedTicket.rating) !== null && <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>التقييم:</b> {asRating(selectedTicket.rating)}/5</span>}
             </div>
             {ticketActionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: ticketActionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{ticketActionMsg}</p>}

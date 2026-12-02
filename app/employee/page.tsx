@@ -747,7 +747,6 @@ export default function EmployeePage() {
             {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 12px', color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
             <div style={{ display: 'flex', gap: '12px', marginBottom: '1rem', fontSize: '13px', flexWrap: 'wrap', alignItems: 'center' }}>
               <StatusBadge status={selectedTicket.status} />
-              <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>الوقت:</b> {formatTicketWhen(selectedTicket.created_at)}</span>
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {selectedTicket.user_id ? (names[selectedTicket.user_id] || userName) : userName}</span>
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>يعمل عليها:</b> {selectedTicket.assigneeName || (selectedTicket.assigned_to ? (names[selectedTicket.assigned_to] || 'فني الدعم') : 'بانتظار فني')}</span>
             </div>
