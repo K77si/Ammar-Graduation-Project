@@ -78,6 +78,7 @@ export default function EmployeePage() {
   const [ticketQuery, setTicketQuery] = useState('')
   const [ticketNoQuery, setTicketNoQuery] = useState('')
   const [listFilter, setListFilter] = useState<'الكل' | 'لم تُغلق' | 'مغلقة'>('الكل')
+  const [headStatusFilter, setHeadStatusFilter] = useState<'الكل' | 'مفتوحة' | 'قيد المعالجة' | 'بانتظار الموظف' | 'عاجلة'>('الكل')
   const [portalView, setPortalView] = useState<'اسأل سند' | 'البلاغات'>('البلاغات')
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [noticeUnread, setNoticeUnread] = useState(false)
@@ -527,6 +528,11 @@ export default function EmployeePage() {
     document.getElementById('employee-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const focusHeadSummary = (key: 'مفتوحة' | 'قيد المعالجة' | 'بانتظار الموظف' | 'عاجلة') => {
+    setHeadStatusFilter((prev) => (prev === key ? 'الكل' : key))
+    document.getElementById('employee-tickets')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
     window.location.href = '/login'
@@ -537,8 +543,15 @@ export default function EmployeePage() {
     const plainTerm = term.replace(/#/g, '')
     return tickets.filter((ticket) => {
       if (!isHead && ticket.user_id !== userId) return false
-      if (listFilter === 'لم تُغلق' && (ticket.status === 'منجزة' || ticket.status === 'مغلقة' || ticket.status === 'ملغاة')) return false
-      if (listFilter === 'مغلقة' && ticket.status !== 'منجزة' && ticket.status !== 'مغلقة') return false
+      if (isHead) {
+        if (headStatusFilter === 'مفتوحة' && ticket.status !== 'مفتوحة') return false
+        if (headStatusFilter === 'قيد المعالجة' && ticket.status !== 'قيد المعالجة') return false
+        if (headStatusFilter === 'بانتظار الموظف' && ticket.status !== 'بانتظار الموظف') return false
+        if (headStatusFilter === 'عاجلة' && !(ticket.priority === 'عاجل' && isActive(ticket.status))) return false
+      } else {
+        if (listFilter === 'لم تُغلق' && (ticket.status === 'منجزة' || ticket.status === 'مغلقة' || ticket.status === 'ملغاة')) return false
+        if (listFilter === 'مغلقة' && ticket.status !== 'منجزة' && ticket.status !== 'مغلقة') return false
+      }
       if (!ticketNumberMatches(ticket.ticket_number, ticketNoQuery)) return false
       if (plainTerm && /^\d+$/.test(plainTerm)) return ticketNumberMatches(ticket.ticket_number, plainTerm)
       if (!term) return true
@@ -547,7 +560,7 @@ export default function EmployeePage() {
       const text = normalizeDigits([ticket.title, ticket.status, ticket.department, worker, requester].join(' ')).toLowerCase()
       return text.includes(term) || (plainTerm !== term && text.includes(plainTerm))
     })
-  }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, isHead, userId])
+  }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, headStatusFilter, isHead, userId])
 
   const statTickets = isHead ? tickets : tickets.filter((ticket) => ticket.user_id === userId)
   const openTicketsCount = statTickets.filter((t) => isActive(t.status)).length
@@ -556,10 +569,10 @@ export default function EmployeePage() {
   const awaitingMe = tickets.filter((ticket) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId)
   const headSummary = useMemo(() => {
     return [
-      { label: 'البلاغات المفتوحة', value: tickets.filter((t) => t.status === 'مفتوحة').length },
-      { label: 'قيد المعالجة', value: tickets.filter((t) => t.status === 'قيد المعالجة').length },
-      { label: 'بانتظار الموظف', value: tickets.filter((t) => t.status === 'بانتظار الموظف').length },
-      { label: 'العاجلة قيد المتابعة', value: tickets.filter((t) => t.priority === 'عاجل' && isActive(t.status)).length }
+      { key: 'مفتوحة' as const, label: 'المفتوحة', value: tickets.filter((t) => t.status === 'مفتوحة').length },
+      { key: 'قيد المعالجة' as const, label: 'قيد المعالجة', value: tickets.filter((t) => t.status === 'قيد المعالجة').length },
+      { key: 'بانتظار الموظف' as const, label: 'بانتظار الموظف', value: tickets.filter((t) => t.status === 'بانتظار الموظف').length },
+      { key: 'عاجلة' as const, label: 'العاجلة', value: tickets.filter((t) => t.priority === 'عاجل' && isActive(t.status)).length }
     ]
   }, [tickets])
   const matchedFaqs = useMemo(() => (
@@ -671,17 +684,6 @@ export default function EmployeePage() {
           </div>
         )}
 
-        {isHead && (
-          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 16px' }}>
-            <b style={{ fontSize: '14px', color: 'var(--text)' }}>ملخص {headDepartment}</b>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '10px' }}>
-              {headSummary.map((item) => (
-                <span key={item.label} style={{ background: 'var(--field)', borderRadius: '10px', padding: '8px 12px', fontSize: '13px', color: 'var(--text)' }}>{item.label}: <b>{item.value}</b></span>
-              ))}
-            </div>
-          </div>
-        )}
-
         {!isHead && openOutages.length > 0 && (
           <div style={{ background: 'rgba(180, 83, 9, 0.12)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: 'var(--text)' }}>
             <b>يوجد بلاغ مفتوح عن تعطل القسم. </b>
@@ -692,23 +694,40 @@ export default function EmployeePage() {
           </div>
         )}
 
-        <div className="stats-grid">
-          <button type="button" className="stat-card" aria-pressed={listFilter === 'الكل'} onClick={() => focusTickets('الكل')}>
-            <small>إجمالي البلاغات</small>
-            <strong style={{ color: 'var(--text)' }}>{statTickets.length}</strong>
-            <span className="stat-caption">اضغط لعرض الكل</span>
-          </button>
-          <button type="button" className="stat-card" aria-pressed={listFilter === 'لم تُغلق'} onClick={() => focusTickets('لم تُغلق')}>
-            <small style={{ color: '#f59e0b' }}>لم تُغلق بعد</small>
-            <strong style={{ color: '#f59e0b' }}>{openTicketsCount}</strong>
-            <span className="stat-caption">اضغط لعرضها</span>
-          </button>
-          <button type="button" className="stat-card" aria-pressed={listFilter === 'مغلقة'} onClick={() => focusTickets('مغلقة')}>
-            <small style={{ color: '#10b981' }}>المنجزة والمغلقة</small>
-            <strong style={{ color: '#10b981' }}>{closedTicketsCount}</strong>
-            <span className="stat-caption">اضغط لعرضها</span>
-          </button>
-        </div>
+        {isHead ? (
+          <div className="head-dept-summary">
+            <b className="head-dept-summary-title">ملخص {headDepartment}</b>
+            <div className="head-dept-summary-grid">
+              {headSummary.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="head-dept-summary-card"
+                  aria-pressed={headStatusFilter === item.key}
+                  onClick={() => focusHeadSummary(item.key)}
+                >
+                  <small>{item.label}</small>
+                  <strong>{item.value}</strong>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="stats-grid">
+            <button type="button" className="stat-card" aria-pressed={listFilter === 'الكل'} onClick={() => focusTickets('الكل')} aria-label={`إجمالي البلاغات: ${statTickets.length}`}>
+              <small>إجمالي البلاغات</small>
+              <strong style={{ color: 'var(--text)' }}>{statTickets.length}</strong>
+            </button>
+            <button type="button" className="stat-card" aria-pressed={listFilter === 'لم تُغلق'} onClick={() => focusTickets('لم تُغلق')} aria-label={`لم تُغلق بعد: ${openTicketsCount}`}>
+              <small style={{ color: '#f59e0b' }}>لم تُغلق بعد</small>
+              <strong style={{ color: '#f59e0b' }}>{openTicketsCount}</strong>
+            </button>
+            <button type="button" className="stat-card" aria-pressed={listFilter === 'مغلقة'} onClick={() => focusTickets('مغلقة')} aria-label={`المنجزة والمغلقة: ${closedTicketsCount}`}>
+              <small style={{ color: '#10b981' }}>المنجزة والمغلقة</small>
+              <strong style={{ color: '#10b981' }}>{closedTicketsCount}</strong>
+            </button>
+          </div>
+        )}
 
         <TicketSearch
           number={ticketNoQuery}
@@ -724,21 +743,56 @@ export default function EmployeePage() {
           {loading ? (
             <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : visibleTickets.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>{ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}</div>
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+              {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}
+            </div>
+          ) : isHead ? (
+            <table className="ticket-cards employee-tickets-table employee-tickets-table--head">
+              <colgroup>
+                <col className="employee-col-no" />
+                <col className="employee-col-requester" />
+                <col className="employee-col-problem" />
+                <col className="employee-col-status" />
+                <col className="employee-col-priority" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>رقم البلاغ</th>
+                  <th>مقدّم البلاغ</th>
+                  <th>المشكلة</th>
+                  <th>الحالة</th>
+                  <th>الأهمية</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleTickets.map((t) => (
+                  <tr key={t.id} onClick={() => openTicket(t)}>
+                    <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
+                    <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
+                    <td className="tech-queue-problem-cell">
+                      <p className="tech-queue-problem" dir="auto">{t.title}</p>
+                      {t.is_outage ? <span className="tech-queue-tags"><span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span></span> : null}
+                    </td>
+                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
+                    <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : (
-            <table className={`ticket-cards employee-tickets-table${isHead ? ' employee-tickets-table--head' : ''}`}>
+            <table className="ticket-cards employee-tickets-table">
               <colgroup>
                 <col className="employee-col-no" />
                 <col className="employee-col-problem" />
                 <col className="employee-col-status" />
-                <col className={isHead ? 'employee-col-priority' : 'employee-col-worker'} />
+                <col className="employee-col-worker" />
               </colgroup>
               <thead>
                 <tr>
                   <th>رقم البلاغ</th>
                   <th>المشكلة</th>
                   <th>الحالة</th>
-                  <th>{isHead ? 'الأهمية' : 'يعمل عليها'}</th>
+                  <th>يعمل عليها</th>
                 </tr>
               </thead>
               <tbody>
@@ -757,7 +811,7 @@ export default function EmployeePage() {
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
                     <td className="tech-queue-pill-cell">
-                      {isHead ? <PriorityBadge priority={t.priority} /> : (t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني'))}
+                      {t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني')}
                     </td>
                   </tr>
                 ))}
