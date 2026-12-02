@@ -137,7 +137,7 @@ export function ImportUsersModal({
         {error && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', textAlign: 'center' }}>{error}</div>}
         {!!rows.length && (
           <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '12px' }}>
-            <table className="import-preview" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', lineHeight: 1.3 }}>
+            <table className="import-preview" style={{ borderCollapse: 'collapse', fontSize: '12px', lineHeight: 1.3 }}>
               <thead>
                 <tr style={{ background: 'var(--field)', textAlign: 'right' }}>
                   {['الصف', 'الاسم', 'البريد', 'رقم الموظف', 'القسم', 'الدور', 'الحالة'].map((title) => (
@@ -150,8 +150,8 @@ export function ImportUsersModal({
                   <tr key={row.line} style={{ borderTop: '1px solid var(--border)' }}>
                     <td>{row.line}</td>
                     <td>{row.fullName || '—'}</td>
-                    <td dir="ltr" style={{ textAlign: 'left' }}>{row.email || '—'}</td>
-                    <td dir="ltr" style={{ textAlign: 'left' }}>{row.employeeNumber || '—'}</td>
+                    <td className="latin">{row.email || '—'}</td>
+                    <td className="latin">{row.employeeNumber || '—'}</td>
                     <td>{row.department || '—'}</td>
                     <td>{row.role ? roleLabel(row.role) : '—'}</td>
                     <td style={{ color: row.error ? '#ef4444' : '#059669' }}>{row.error || 'جاهز'}</td>

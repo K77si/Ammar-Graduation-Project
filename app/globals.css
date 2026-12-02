@@ -2130,11 +2130,24 @@ td {
   white-space: nowrap;
 }
 
+table.import-preview {
+  width: max-content;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+
 table.import-preview th,
 table.import-preview td {
   padding: 4px 8px;
   line-height: 1.2;
   height: auto;
+  text-align: right;
+}
+
+table.import-preview td.latin {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
 }
 
 td.cell-wrap {
