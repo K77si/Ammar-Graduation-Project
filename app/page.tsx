@@ -919,7 +919,7 @@ export default function Page() {
               <p>{activeTab === 'اسأل سند' ? 'اسأل عن البلاغات والحسابات، أو اطلب إنشاء مستخدم وتعديله.' : activeTab === 'التحليلات' ? 'سرعة الاستلام والحل، وأداء الفنيين، وعدد البلاغات.' : activeTab === 'الإعدادات' ? 'إعدادات النظام، والحلول السريعة، والردود الجاهزة، والأمان.' : 'متابعة البلاغات والحسابات.'}</p>
             </div>
             {(activeTab === 'نظرة عامة' || activeTab === 'المستخدمون' || activeTab === 'الاعتمادات') && (
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div className="page-heading-actions">
                 {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => { resetGrant(); setModalError(''); setShowAddModal(true) }}><UserPlus size={16} /> إضافة مستخدم</button>}
                 {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => setShowImportModal(true)}><FileSpreadsheet size={16} /> استيراد من إكسل</button>}
                 <button className="primary-btn" onClick={() => fetchAllData()} disabled={isRefreshing} style={{ background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
