@@ -12,7 +12,7 @@ import { ticketsOpenedInRange, type AnalyticsRange } from '@/components/performa
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
 import { TicketConversation } from '@/components/ticket-conversation'
-import { statusLabel, asRating, departmentLabel, formatTicketNo, formatTicketWhen, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { statusLabel, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, isDelayed, sortTickets, ticketAction } from '@/lib/workflow'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
@@ -315,7 +315,7 @@ export default function TechnicianPage() {
     setActionMsg('')
     const [history, privateNotes, thread] = await Promise.all([
       loadTicketEvents(supabase, ticket.id),
-      supabase.from('ticket_notes').select('id, author_name, body, created_at').eq('ticket_id', ticket.id).order('created_at', { ascending: true }),
+      supabase.from('ticket_notes').select('id, author_name, body, audience, created_at').eq('ticket_id', ticket.id).order('created_at', { ascending: true }),
       loadTicketThread(supabase, ticket.id)
     ])
     setEvents(history)
@@ -515,7 +515,7 @@ export default function TechnicianPage() {
         </header>
 
         <div className="page-wrap">
-          <div className="page-heading">
+          <div className="page-heading tech-heading">
             <div>
               <p className="day-greeting" style={greetingStyle}>{greeting}، {userName}</p>
               <div className="eyebrow">بوابة فني الدعم</div>
@@ -525,9 +525,8 @@ export default function TechnicianPage() {
                   activeTab === 'بلاغاتي' ? 'بلاغاتي' :
                   activeTab === 'التحليلات' ? 'تحليلات البلاغات' : 'نظرة عامة'}
               </h1>
-              
             </div>
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="tech-heading-tools">
               <div className="availability" role="group" aria-label="حالة الفني">
                 <span>حالتي</span>
                 <div className="availability-switch">
@@ -539,9 +538,9 @@ export default function TechnicianPage() {
               <button className="primary-btn" onClick={() => fetchQueue()} disabled={isRefreshing} style={{ background: '#8b5cf6', color: '#fff' }}>
                 <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'جاري التحديث...' : 'تحديث البيانات'}
               </button>
-              {refreshNotice && <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#94a3b8' }}>{refreshNotice}</p>}
             </div>
           </div>
+          {refreshNotice && <p className="tech-refresh-note">{refreshNotice}</p>}
 
           {activeTab === 'اسأل سند' && (
             <div className="ask-sanad">
@@ -635,8 +634,8 @@ export default function TechnicianPage() {
                 names={names}
                 numbers={staffNumbers}
                 departments={departments}
-                workerName={workerName}
                 onOpen={openTicket}
+                showStatus
                 emptyText={query.trim() || ticketNoQuery.trim() ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مُسندة إليك حالياً.'}
                 sanadReplied={sanadReplied}
               />
@@ -646,9 +645,6 @@ export default function TechnicianPage() {
           {activeTab === 'البلاغات' && (
             <section className="panel users-panel">
               <div className="users-header">
-                <div>
-                  <PanelHeader icon={<Ticket />} title="البلاغات" action="" />
-                </div>
                 <TicketSearch number={ticketNoQuery} onNumber={setTicketNoQuery} text={query} onText={setQuery} textLabel="بحث في البلاغات" textPlaceholder="ابحث في البلاغات..." />
               </div>
               <div className="tabs">
@@ -656,7 +652,7 @@ export default function TechnicianPage() {
                   <button key={item} type="button" onClick={() => setFilter(item)} className={filter === item ? 'tab-active' : ''}>{item}</button>
                 ))}
               </div>
-              <TicketTable loading={loading} tickets={visibleTickets} names={names} numbers={staffNumbers} departments={departments} workerName={workerName} onOpen={openTicket} emptyText={query.trim() || ticketNoQuery.trim() || filter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'} sanadReplied={sanadReplied} />
+              <TicketTable loading={loading} tickets={visibleTickets} names={names} numbers={staffNumbers} departments={departments} onOpen={openTicket} showStatus={filter === 'الكل'} emptyText={query.trim() || ticketNoQuery.trim() || filter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'} sanadReplied={sanadReplied} />
             </section>
           )}
         </div>
@@ -759,30 +755,27 @@ export default function TechnicianPage() {
   )
 }
 
-function TicketTable({ loading, tickets, names, numbers, departments, workerName, onOpen, emptyText, sanadReplied }: { loading: boolean; tickets: TicketItem[]; names: Record<string, string>; numbers?: Record<string, string>; departments?: Record<string, string>; workerName: (ticket: TicketItem) => string; onOpen: (ticket: TicketItem) => void; emptyText?: string; sanadReplied?: Record<string, true> }) {
+function TicketTable({ loading, tickets, names, numbers, departments, onOpen, showStatus, emptyText, sanadReplied }: { loading: boolean; tickets: TicketItem[]; names: Record<string, string>; numbers?: Record<string, string>; departments?: Record<string, string>; onOpen: (ticket: TicketItem) => void; showStatus?: boolean; emptyText?: string; sanadReplied?: Record<string, true> }) {
   if (loading) return <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
   if (tickets.length === 0) return <div className="empty-state">{emptyText || 'لا توجد بلاغات مسجلة حالياً.'}</div>
   return (
     <div className="table-scroll">
-      <table>
+      <table className="tech-queue">
         <thead>
           <tr>
             <th>رقم البلاغ</th>
             <th>المشكلة</th>
             <th>مقدّم البلاغ</th>
-            <th>نوع العطل</th>
-            <th>يعمل عليها</th>
-            <th>الحالة</th>
+            {showStatus && <th>الحالة</th>}
             <th>الأهمية</th>
-            <th>التاريخ والوقت</th>
           </tr>
         </thead>
         <tbody>
           {tickets.map((ticket) => {
             const requester = ticket.user_id ? (names[ticket.user_id] || 'موظف') : 'غير معروف'
-            const requesterDept = ticket.affected_department || (ticket.user_id ? (departments?.[ticket.user_id] || 'غير محدد') : 'غير محدد')
-            const closed = ticket.status === 'منجزة' || ticket.status === 'مغلقة'
+            const requesterDept = ticket.affected_department || (ticket.user_id ? (departments?.[ticket.user_id] || '') : '')
             const late = isDelayed(ticket)
+            const number = ticket.user_id ? numbers?.[ticket.user_id] : ''
             return (
               <tr key={ticket.id} onClick={() => onOpen(ticket)} style={{ cursor: 'pointer', background: late ? 'rgba(239, 68, 68, 0.06)' : undefined }}>
                 <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
@@ -796,16 +789,17 @@ function TicketTable({ loading, tickets, names, numbers, departments, workerName
                   </span>
                 </td>
                 <td>
-                  <div className="person">
+                  <div className="person tech-person">
                     <div className="avatar violet">{requester.slice(0, 2)}</div>
-                    <div><b>{requester}</b>{ticket.user_id && numbers?.[ticket.user_id] && <small style={{ display: 'block', color: '#64748b', fontWeight: 600 }}>رقم الموظف: <b dir="ltr" style={{ color: '#7c3aed', fontWeight: 800 }}>{numbers[ticket.user_id]}</b></small>}<small>{requesterDept}</small></div>
+                    <div>
+                      <b>{requester}</b>
+                      {requesterDept && requesterDept !== 'غير محدد' && <small>{requesterDept}</small>}
+                      {number && <small className="tech-person-no" dir="ltr">{number}</small>}
+                    </div>
                   </div>
                 </td>
-                <td>{ticket.fault_type || '—'}</td>
-                <td>{workerName(ticket)}</td>
-                <td><StatusBadge status={ticket.status} /></td>
+                {showStatus && <td><StatusBadge status={ticket.status} /></td>}
                 <td><PriorityBadge priority={ticket.priority} /></td>
-                <td>{formatTicketWhen(ticket.created_at)}</td>
               </tr>
             )
           })}
