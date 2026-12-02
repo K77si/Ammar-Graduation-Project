@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { Ticket, PlusCircle, LogOut, Moon, Sun, Bell, X, MessageSquare, Star, Bot } from 'lucide-react'
+import { Ticket, PlusCircle, LogOut, Moon, Sun, Bell, X, MessageSquare, Star, Bot, Printer, Wifi, UserRound, Monitor, AppWindow, CircleDot } from 'lucide-react'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
@@ -812,55 +812,69 @@ export default function EmployeePage() {
       {/* نافذة رفع تذكرة */}
       {showNewModal && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowNewModal(false) }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: '450px', maxHeight: '92vh', overflowY: 'auto', color: 'var(--text)' }}>
-            <div className="modal-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 'bold' }}>{outageMode ? 'الإبلاغ عن تعطل القسم' : 'بلاغ جديد'}</h3>
-              <button onClick={() => setShowNewModal(false)} aria-label="إغلاق" title="إغلاق" style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+          <div className="ticket-compose" role="dialog" aria-modal="true" aria-labelledby="new-ticket-title">
+            <div className="ticket-compose-head">
+              <div>
+                <p className="ticket-compose-kicker">{outageMode ? 'يصل للدعم التقني عاجلاً' : 'بلاغ للدعم التقني'}</p>
+                <h3 id="new-ticket-title">{outageMode ? 'الإبلاغ عن تعطل القسم' : 'بلاغ جديد'}</h3>
+              </div>
+              <button type="button" className="ticket-compose-close" onClick={() => setShowNewModal(false)} aria-label="إغلاق" title="إغلاق"><X size={18} /></button>
             </div>
-            {errorMsg && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '1rem', textAlign: 'center' }}>{errorMsg}</div>}
+            {errorMsg && <div className="ticket-compose-error" role="alert">{errorMsg}</div>}
             {!outageMode && openOutages.length > 0 && (
-              <div style={{ background: 'rgba(180, 83, 9, 0.12)', borderRadius: '8px', padding: '10px', fontSize: '12px', marginBottom: '1rem', color: 'var(--text)' }}>
+              <div className="ticket-compose-warn">
                 يوجد بلاغ مفتوح عن تعطل القسم: {openOutages.map((ticket) => `${formatTicketNo(ticket.ticket_number)} ${ticket.title}`).join('، ')}. إذا كانت مشكلتك هي العطل نفسه فتابِعه بدلاً من فتح بلاغ جديد.
               </div>
             )}
-            {outageMode && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 1rem', lineHeight: 1.7 }}>يصل للدعم التقني عاجلاً، ويراه موظفو {headDepartment}.</p>}
-            <form onSubmit={handleCreateTicket} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label htmlFor="new-ticket-fault" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>نوع العطل</label>
-                <select id="new-ticket-fault" value={faultType} onChange={(event) => { setFaultType(event.target.value as (typeof FAULT_TYPES)[number]); setFaultTouched(true) }} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }}>
-                  {FAULT_TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-                {autoAssign && !outageMode && <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>يُقترح من وصف المشكلة.</small>}
-              </div>
-              <div>
-                <label htmlFor="new-ticket-problem" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>{outageMode ? 'ما العطل الذي أصاب القسم؟' : 'وصف المشكلة'}</label>
-                <textarea id="new-ticket-problem" required rows={3} value={title} onChange={(e) => describeProblem(e.target.value)} placeholder={outageMode ? 'مثال: انقطاع الشبكة في الدور الثاني بالكامل' : 'اكتب تفاصيل المشكلة التقنية...'} style={{ width: '100%', background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', resize: 'none' }} />
+            {outageMode && <p className="ticket-compose-lead">يصل للدعم التقني عاجلاً، ويراه موظفو {headDepartment}.</p>}
+            <form className="ticket-compose-form" onSubmit={handleCreateTicket}>
+              <fieldset className="ticket-compose-fault">
+                <legend>نوع العطل</legend>
+                <div id="new-ticket-fault" role="radiogroup" aria-label="نوع العطل">
+                  {FAULT_TYPES.map((item) => {
+                    const Icon = item === 'طابعة' ? Printer : item === 'شبكة' ? Wifi : item === 'حساب' ? UserRound : item === 'جهاز' ? Monitor : item === 'برامج' ? AppWindow : CircleDot
+                    const on = faultType === item
+                    return (
+                      <button key={item} type="button" role="radio" aria-checked={on} className={on ? 'is-on' : ''} onClick={() => { setFaultType(item); setFaultTouched(true) }}>
+                        <Icon size={15} aria-hidden="true" />
+                        {item}
+                      </button>
+                    )
+                  })}
+                </div>
+                {autoAssign && !outageMode && <small>يُقترح من وصف المشكلة.</small>}
+              </fieldset>
+              <div className="ticket-compose-problem">
+                <label htmlFor="new-ticket-problem">{outageMode ? 'ما العطل الذي أصاب القسم؟' : 'وصف المشكلة'}</label>
+                <textarea id="new-ticket-problem" required rows={4} value={title} onChange={(e) => describeProblem(e.target.value)} placeholder={outageMode ? 'مثال: انقطاع الشبكة في الدور الثاني بالكامل' : 'اكتب تفاصيل المشكلة التقنية...'} />
                 {matchedFaqs.length > 0 && (
-                  <div role="status" style={{ marginTop: '8px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', padding: '10px 12px', fontSize: '13px' }}>
-                    <b style={{ color: '#059669' }}>جرّب هذا قبل الإرسال:</b>
+                  <div className="ticket-compose-tip" role="status">
+                    <b>جرّب هذا قبل الإرسال:</b>
                     {matchedFaqs.map((item) => (
-                      <p key={item.id} style={{ margin: '6px 0 0', lineHeight: 1.7 }}><b>{item.title}: </b><span style={{ color: 'var(--text-muted)' }}>{item.body}</span></p>
+                      <p key={item.id}><b>{item.title}: </b><span>{item.body}</span></p>
                     ))}
-                    <small style={{ display: 'block', marginTop: '6px', color: 'var(--text-muted)' }}>إذا لم تُحل المشكلة، أكمل إرسال البلاغ.</small>
+                    <small>إذا لم تُحل المشكلة، أكمل إرسال البلاغ.</small>
                   </div>
                 )}
               </div>
-              {!outageMode && <div>
-                <span style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>الأهمية</span>
-                <div style={{ background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)', fontWeight: 700 }}>{priority}</div>
-                <small style={{ display: 'block', marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.7 }}>يحدّد سند الأهمية من وصف المشكلة. يُصنَّف البلاغ عاجلاً إذا كان العمل متوقفاً، وعادياً إذا كان العمل مستمراً.</small>
-              </div>}
-              {(outageMode || priority === 'عاجل') && <input value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />}
-              <details className="fold" style={{ border: '1px solid var(--border)', borderRadius: '10px', padding: '10px 12px' }}>
+              {!outageMode && (
+                <div className={`ticket-compose-priority is-${priority === 'عاجل' ? 'urgent' : 'normal'}`}>
+                  <span>الأهمية</span>
+                  <strong>{priority}</strong>
+                  <p>يحدّد سند الأهمية من وصف المشكلة. يُصنَّف البلاغ عاجلاً إذا كان العمل متوقفاً، وعادياً إذا كان العمل مستمراً.</p>
+                </div>
+              )}
+              {(outageMode || priority === 'عاجل') && <input className="ticket-compose-input" value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
+              <details className="fold ticket-compose-fold">
                 <summary>{outageMode ? 'المكان والمرفقات (اختياري)' : 'المكان ورقم الجهاز والمرفقات (اختياري)'}</summary>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: outageMode ? '1fr' : '1fr 1fr', gap: '10px' }}>
-                    <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان" aria-label="المكان" style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />
-                    {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)' }} />}
+                <div className="ticket-compose-extra">
+                  <div className={outageMode ? 'is-one' : ''}>
+                    <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان" aria-label="المكان" />
+                    {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
-                    <span style={{ border: '1px solid #c4b5fd', borderRadius: '8px', padding: '8px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>إرفاق ملفات</span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{ticketFiles.length ? ticketFiles.map((file) => file.name).join('، ') : 'صورة أو PDF، حتى 3 ملفات، أقل من 5 ميغابايت لكل ملف'}</span>
+                  <label className="ticket-compose-file">
+                    <span>إرفاق ملفات</span>
+                    <small>{ticketFiles.length ? ticketFiles.map((file) => file.name).join('، ') : 'صورة أو PDF، حتى 3 ملفات، أقل من 5 ميغابايت لكل ملف'}</small>
                     <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" multiple onChange={(event) => {
                       const picked = Array.from(event.target.files || [])
                       if (picked.some((file) => file.size > 5 * 1024 * 1024)) {
@@ -870,20 +884,20 @@ export default function EmployeePage() {
                       }
                       setErrorMsg('')
                       setTicketFiles(picked.slice(0, 3))
-                    }} style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }} />
+                    }} />
                   </label>
                 </div>
               </details>
               {!outageMode && matchedFaqs.length === 0 && faqs.length > 0 && (
-                <details className="fold ticket-solutions">
+                <details className="fold ticket-solutions ticket-compose-fold">
                   <summary>حلول قد تغنيك عن البلاغ</summary>
                   {faqs.map((item) => (
-                    <p key={item.id} style={{ margin: '8px 0 0', color: 'var(--text-muted)', lineHeight: 1.7 }}><b style={{ color: 'var(--text)' }}>{item.title}: </b>{item.body}</p>
+                    <p key={item.id}><b>{item.title}: </b>{item.body}</p>
                   ))}
                 </details>
               )}
-              <div className="modal-foot">
-                <button type="submit" disabled={submitting} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '12px', fontWeight: 'bold', cursor: 'pointer' }}>
+              <div className="ticket-compose-foot">
+                <button type="submit" disabled={submitting}>
                   {submitting ? 'جاري الإرسال...' : 'إرسال البلاغ'}
                 </button>
               </div>
