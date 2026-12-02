@@ -1048,6 +1048,7 @@ details.fold[open] > summary::after {
   align-items: center;
   gap: 14px;
   flex: 0 0 auto;
+  flex-wrap: wrap;
 }
 
 .ai-home {
@@ -1066,6 +1067,8 @@ details.fold[open] > summary::after {
 
 .ai-gemini-intro p {
   margin: 0;
+  flex: 1 1 180px;
+  min-width: 0;
   font-size: 16px;
   font-weight: 800;
   line-height: 1.6;
