@@ -10,6 +10,29 @@ export function formatTicketNo(value?: number | null) {
   return `#${value}`
 }
 
+export function packSitePlace(building: string, floor: string, place: string) {
+  const bits = [
+    ['المبنى', building],
+    ['الدور', floor],
+    ['المكان', place]
+  ].flatMap(([label, value]) => {
+    const text = value.trim()
+    return text ? [`${label}: ${text}`] : []
+  })
+  return bits.join(' · ')
+}
+
+export function unpackSitePlace(value?: string | null) {
+  const text = (value || '').trim()
+  const empty = { building: '', floor: '', place: '' }
+  if (!text) return empty
+  const parts = text.split(' · ').map((part) => part.trim()).filter(Boolean)
+  const labeled = parts.every((part) => /^(المبنى|الدور|المكان): \S/.test(part))
+  if (!labeled) return { ...empty, place: text }
+  const pick = (label: string) => parts.find((part) => part.startsWith(`${label}: `))?.slice(label.length + 2) || ''
+  return { building: pick('المبنى'), floor: pick('الدور'), place: pick('المكان') }
+}
+
 export function formatTicketWhen(value?: string | null) {
   if (!value) return '—'
   const date = new Date(value)

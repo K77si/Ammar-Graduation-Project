@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt } from '@/lib/display'
+import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt, unpackSitePlace } from '@/lib/display'
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
 import { AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
@@ -35,6 +35,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const [fault, setFault] = useState(ticket.fault_type || 'أخرى')
   const [urgentReason, setUrgentReason] = useState('')
 
+  const place = unpackSitePlace(ticket.site_place)
   const owner = ticket.user_id === userId
   const staff = actor === 'technician' || actor === 'admin'
   const finished = ticket.status === 'مغلقة' || ticket.status === 'ملغاة'
@@ -67,7 +68,9 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
         {ticket.is_private && <Chip label="الخصوصية" value="خاص (لا يطّلع عليه رئيس القسم)" />}
         {ticket.fault_type && <Chip label="العطل" value={ticket.fault_type} />}
         {ticket.affected_department && <Chip label="القسم" value={ticket.affected_department} />}
-        {ticket.site_place && <Chip label="المكان" value={ticket.site_place} />}
+        {place.building && <Chip label="المبنى" value={place.building} />}
+        {place.floor && <Chip label="الدور" value={place.floor} />}
+        {place.place && <Chip label="المكان" value={place.place} />}
         {ticket.device_number && <Chip label="الجهاز" value={ticket.device_number} />}
         {delayed && <Chip label="تنبيه" value="مضى عليه أكثر من يوم دون أن يستلمه فني" tone="danger" />}
       </div>

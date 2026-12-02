@@ -9,7 +9,7 @@ import { PriorityBadge, StatusBadge } from '@/components/status-badge'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
-import { departmentLabel, statusLabel, formatTicketNo, formatTicketWhen, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { departmentLabel, statusLabel, formatTicketNo, formatTicketWhen, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges } from '@/lib/ticket-thread'
@@ -117,6 +117,8 @@ export default function EmployeePage() {
   const [faultType, setFaultType] = useState<(typeof FAULT_TYPES)[number]>('أخرى')
   const [faultTouched, setFaultTouched] = useState(false)
   const [sitePlace, setSitePlace] = useState('')
+  const [siteBuilding, setSiteBuilding] = useState('')
+  const [siteFloor, setSiteFloor] = useState('')
   const [deviceNumber, setDeviceNumber] = useState('')
   const [ratingReason, setRatingReason] = useState('')
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
@@ -350,7 +352,7 @@ export default function EmployeePage() {
       priority: outageMode ? 'عاجل' : priority,
       priority_reason: outageMode ? (priorityReason.trim() || 'القسم متعطل') : priorityReason.trim(),
       fault_type: faultType,
-      site_place: sitePlace.trim(),
+      site_place: packSitePlace(siteBuilding, siteFloor, sitePlace),
       device_number: deviceNumber.trim(),
       is_private: false,
       is_outage: outageMode
@@ -473,6 +475,8 @@ export default function EmployeePage() {
     setFaultType('أخرى')
     setFaultTouched(false)
     setSitePlace('')
+    setSiteBuilding('')
+    setSiteFloor('')
     setDeviceNumber('')
     setErrorMsg('')
   }
@@ -866,9 +870,11 @@ export default function EmployeePage() {
               )}
               {(outageMode || priority === 'عاجل') && <input className="ticket-compose-input" value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
               <details className="fold ticket-compose-fold">
-                <summary>{outageMode ? 'المكان والمرفقات (اختياري)' : 'المكان ورقم الجهاز والمرفقات (اختياري)'}</summary>
+                <summary>{outageMode ? 'المبنى والدور والمكان والمرفقات (اختياري)' : 'المبنى والدور والمكان ورقم الجهاز والمرفقات (اختياري)'}</summary>
                 <div className="ticket-compose-extra">
-                  <div className={outageMode ? 'is-one' : ''}>
+                  <div>
+                    <input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى" aria-label="المبنى" />
+                    <input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور" aria-label="الدور" />
                     <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان" aria-label="المكان" />
                     {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
