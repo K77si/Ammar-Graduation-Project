@@ -153,12 +153,12 @@ export default function LoginPage() {
         padding: '2.5rem 2.25rem',
         boxShadow: 'var(--shadow)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '2rem', color: 'var(--accent)' }}>
-          <div style={{ textAlign: 'right' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: 'var(--accent)' }}>
             <h1 style={{ fontSize: '34px', fontWeight: 800, margin: 0, lineHeight: 1, color: 'var(--text)' }}>سند</h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '6px 0 0' }}>منصة الدعم الفني</p>
+            <SanadMark size={58} />
           </div>
-          <SanadMark size={58} />
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '8px 0 0', lineHeight: 1.4 }}>منصة الدعم الفني</p>
         </div>
 
         {errorMsg && (
@@ -202,7 +202,7 @@ export default function LoginPage() {
                   dir="ltr"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="name@company.com / 445213615"
+                  placeholder="بريدك أو رقمك، مثل 1234"
                   autoComplete="username"
                   style={{ ...fieldStyle, direction: 'ltr', textAlign: 'left', unicodeBidi: 'isolate', paddingInlineStart: '44px', paddingInlineEnd: '14px' }}
                 />
@@ -219,7 +219,6 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="كلمة المرور"
                   autoComplete="current-password"
                   style={fieldStyle}
                 />
