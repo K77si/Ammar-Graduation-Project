@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt, unpackSitePlace } from '@/lib/display'
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
 import { noteAudienceLabel, packNoteBody, parseTicketNote, visibleTicketNotes, type NoteAudience, type TicketNoteRow } from '@/lib/internal-note'
-import { AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
+import { ADMIN_CLOSE_REASONS, AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
 type TechnicianOption = { id: string; name: string; availability?: string | null; openCount: number }
 type EventRow = { id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }
@@ -38,6 +38,7 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
   const [fault, setFault] = useState(ticket.fault_type || 'أخرى')
   const [urgentReason, setUrgentReason] = useState('')
   const [employeeAsk, setEmployeeAsk] = useState('')
+  const [adminCloseReason, setAdminCloseReason] = useState('')
 
   const place = unpackSitePlace(ticket.site_place)
   const owner = ticket.user_id === userId
@@ -163,11 +164,22 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
 
       {actor === 'admin' && !finished && (
         <Box title="إغلاق البلاغ">
-          <p style={muted}>يُسجّل إغلاقاً إدارياً في سجل البلاغ. إن لم يكن منجزاً يُعلَّم منجزاً ثم يُغلق.</p>
+          <p style={muted}>اختر سبب الإغلاق.</p>
+          <select
+            aria-label="سبب الإغلاق"
+            value={adminCloseReason}
+            onChange={(event) => setAdminCloseReason(event.target.value)}
+            style={{ ...field, width: '100%' }}
+          >
+            <option value="">اختر السبب</option>
+            {ADMIN_CLOSE_REASONS.map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+          </select>
           <button
             type="button"
-            disabled={busy}
-            onClick={() => onRun('admin_close', { resolution: resolution.trim() })}
+            disabled={busy || !adminCloseReason}
+            onClick={() => onRun('admin_close', { close_reason: adminCloseReason, resolution: resolution.trim() })}
             style={dangerBtn}
           >
             إغلاق البلاغ

@@ -165,23 +165,41 @@ export async function closeStale(supabase: SupabaseClient) {
   await supabase.rpc('close_stale_tickets')
 }
 
-const ADMIN_CLOSE_FALLBACK = 'إغلاق إداري من مدير النظام.'
+export const ADMIN_CLOSE_REASONS = [
+  'تم الحل خارج النظام',
+  'بلاغ مكرر',
+  'لم يعد الموظف بحاجة إليه',
+  'خارج نطاق الدعم',
+  'أُغلق بطلب رئيس القسم',
+] as const
+
+function adminCloseResolution(closeReason: string, ticket: { resolution?: string | null }, draftResolution?: string) {
+  const base = (draftResolution || ticket.resolution || '').trim()
+  if (base.length >= 3) return `${base}\nسبب الإغلاق الإداري: ${closeReason}`
+  return closeReason
+}
 
 /** Admin-only: منجزة ثم مغلقة في إجراء واحد عبر ticket_action وحراسة الحالة. */
 export async function adminCloseTicket(
   supabase: SupabaseClient,
   ticketId: string,
   ticket: { status: string; resolution?: string | null },
-  draftResolution?: string
+  opts?: { closeReason?: string; draftResolution?: string }
 ) {
   if (ticket.status === 'ملغاة' || ticket.status === 'مغلقة') {
     return { data: null, error: 'البلاغ منتهٍ.' }
   }
-  let resolution = (draftResolution || ticket.resolution || '').trim()
+  const closeReason = (opts?.closeReason || '').trim()
+  if (!ADMIN_CLOSE_REASONS.includes(closeReason as (typeof ADMIN_CLOSE_REASONS)[number])) {
+    return { data: null, error: 'اختر سبب الإغلاق.' }
+  }
+  const resolution = adminCloseResolution(closeReason, ticket, opts?.draftResolution)
   if (ticket.status !== 'منجزة') {
-    if (resolution.length < 3) resolution = ADMIN_CLOSE_FALLBACK
     const done = await ticketAction(supabase, ticketId, 'status', { status: 'منجزة', resolution })
     if (done.error) return done
+  } else {
+    const noted = await ticketAction(supabase, ticketId, 'note', { body: `سبب الإغلاق الإداري: ${closeReason}` })
+    if (noted.error) return noted
   }
   return ticketAction(supabase, ticketId, 'status', { status: 'مغلقة' })
 }

@@ -1363,7 +1363,10 @@ export default function Page() {
               onRun={async (action, payload) => {
                 setTicketActionBusy(true)
                 const result = action === 'admin_close'
-                  ? await adminCloseTicket(supabase, selectedTicket.id, selectedTicket, payload?.resolution)
+                  ? await adminCloseTicket(supabase, selectedTicket.id, selectedTicket, {
+                      closeReason: payload?.close_reason,
+                      draftResolution: payload?.resolution,
+                    })
                   : action === 'status'
                     ? await staffTicketAction(supabase, selectedTicket.id, adminName, action, payload)
                     : await ticketAction(supabase, selectedTicket.id, action, payload)
