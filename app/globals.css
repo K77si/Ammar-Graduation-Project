@@ -431,7 +431,8 @@ html.dark body {
 .page-heading {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
   gap: 1rem;
 }
 
@@ -1214,6 +1215,23 @@ details.fold[open] > summary::after {
 
 .ai-gemini:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts > .ai-gemini-group {
   min-width: 0;
+}
+
+.ai-gemini[data-persona='technician']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts {
+  margin-block: 0;
+  align-content: start;
+}
+
+.ai-gemini[data-persona='technician']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.ai-gemini[data-persona='technician']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts button {
+  width: 100%;
+  border-radius: 14px;
+  text-align: start;
 }
 
 .ai-dock {

@@ -75,11 +75,11 @@ const MENUS: Record<Persona, Chip[]> = {
   ],
   technician: [
     { group: 'الطابور', label: 'من أين أبدأ', question: 'أبدأ بأي بلاغ' },
-    { group: 'الطابور', label: 'بلاغاتي', question: 'بلاغاتي المسندة' },
-    { group: 'الطابور', label: 'التذاكر الفعالة', question: 'وش عندنا بلاغات فعالة' },
     { group: 'الطابور', label: 'بانتظار الاستلام', question: 'البلاغات بانتظار الاستلام' },
     { group: 'الطابور', label: 'المتأخرة', question: 'البلاغات المتأخرة' },
-    { group: 'الطابور', label: 'تسليم الوردية', question: 'تسليم الوردية' },
+    { group: 'بلاغاتي', label: 'بلاغاتي', question: 'بلاغاتي المسندة' },
+    { group: 'بلاغاتي', label: 'التذاكر الفعالة', question: 'وش عندنا بلاغات فعالة' },
+    { group: 'بلاغاتي', label: 'تسليم الوردية', question: 'تسليم الوردية' },
     { group: 'على البلاغ', label: 'استلام', question: 'استلم البلاغ' },
     { group: 'على البلاغ', label: 'طلب معلومة', question: 'اطلب معلومة من الموظف' },
     { group: 'على البلاغ', label: 'إعادة للمعالجة', question: 'أعد البلاغ للمعالجة' },
@@ -115,7 +115,9 @@ const GROUP_HINT: Record<string, string> = {
   'بعد الإنجاز': 'قيّم البلاغ، أو أعد فتحه إذا رجعت المشكلة.',
   'قسمك': 'تعطل قسمك وبلاغات موظفيك وأسماؤهم. ما يشوف أقسام غيرك.',
   'المتابعة': 'مين يشتغل على بلاغات قسمك، وهذا الأسبوع مقارنة بالسابق.',
-  'تقرير القسم': 'ترسل جملة إلى تنبيهات مدير النظام، وتعرض التقييمات الضعيفة داخل قسمك.'
+  'تقرير القسم': 'ترسل جملة إلى تنبيهات مدير النظام، وتعرض التقييمات الضعيفة داخل قسمك.',
+  'الطابور': 'من أين تبدأ، وما لم يُستلم بعد، وما تأخر أكثر من يوم.',
+  'بلاغاتي': 'البلاغات المسندة إليك، والفعالة الآن، وتسليم الوردية.'
 }
 
 const INTRO: Record<Persona, string> = {
@@ -458,7 +460,7 @@ export function AiAssistant({
   const prompts = MENUS[persona].filter((chip) => persona !== 'admin' || !chip.need || permissions == null || permissions.includes(chip.need))
   const visiblePrompts = prompts.filter((chip) => {
     if (persona !== 'technician') return true
-    return compact ? chip.group === 'على البلاغ' : chip.group === 'الطابور'
+    return compact ? chip.group === 'على البلاغ' : chip.group !== 'على البلاغ'
   })
   const groups = [...new Set(visiblePrompts.map((chip) => chip.group))]
   const intro = INTRO[persona]
@@ -625,7 +627,7 @@ export function AiAssistant({
   }
 
   return (
-    <section className="ai-gemini">
+    <section className="ai-gemini" data-persona={persona}>
       <div className="ai-gemini-intro">
         <span className="ai-gemini-mark" aria-hidden="true"><SanadMark size={26} /></span>
         <p>{intro}</p>
