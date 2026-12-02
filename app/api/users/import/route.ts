@@ -4,7 +4,6 @@ import { readUserSheet, reviewImportRows } from '@/lib/user-import'
 import type { ImportRow } from '@/lib/user-import-types'
 import { canManage, getActor, serviceClient } from '@/lib/server-auth'
 
-export const runtime = 'nodejs'
 export const maxDuration = 60
 
 const CHUNK = 20
