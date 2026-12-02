@@ -805,7 +805,7 @@ export default function EmployeePage() {
 
       {/* نافذة رفع تذكرة */}
       {showNewModal && (
-        <div className="modal-backdrop" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowNewModal(false) }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
           <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: '450px', maxHeight: '92vh', overflowY: 'auto', color: 'var(--text)' }}>
             <div className="modal-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '18px', fontWeight: 'bold' }}>{outageMode ? 'الإبلاغ عن تعطل القسم' : 'بلاغ جديد'}</h3>

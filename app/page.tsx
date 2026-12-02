@@ -1358,7 +1358,7 @@ export default function Page() {
       )}
 
       {deleteDepartmentName && (
-        <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteDepartmentName('') }} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '420px', color: 'var(--text)' }}>
             <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: '0 0 8px' }}>حذف القسم</h3>
             {users.filter((person) => departmentLabel(person.department) === deleteDepartmentName).length > 0 ? (
@@ -1389,7 +1389,7 @@ export default function Page() {
       )}
 
       {showAddModal && (
-        <div className="modal-backdrop" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !adding) { resetGrant(); setShowAddModal(false) } }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
           <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: grantTarget === 'add' ? '520px' : '450px', maxHeight: '90vh', overflow: 'auto', color: 'var(--text)' }}>
             {grantTarget === 'add' ? (
               <AdminOwnerGate
@@ -1466,7 +1466,7 @@ export default function Page() {
       )}
 
       {showEditModal && (
-        <div className="modal-backdrop" style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !editing) { resetGrant(); setShowEditModal(false) } }} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '24px' }}>
           <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '2rem', width: '100%', maxWidth: grantTarget === 'edit' ? '520px' : '450px', maxHeight: '90vh', overflow: 'auto', color: 'var(--text)' }}>
             {grantTarget === 'edit' ? (
               <AdminOwnerGate
