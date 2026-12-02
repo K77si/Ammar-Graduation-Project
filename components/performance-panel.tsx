@@ -46,12 +46,18 @@ export function periodWindow(range: AnalyticsRange, now: number) {
   return { start: from, end: to + DAY - 1 }
 }
 
+function formatDay(value: number) {
+  return new Date(value).toLocaleDateString('ar-SA-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 export function periodLabel(range: AnalyticsRange) {
   if (typeof range === 'string') return RANGES.find((item) => item.value === range)?.label || ''
   const window = periodWindow(range, Date.now())
   if (!window) return 'فترة محددة'
-  const format = (value: number) => new Date(value).toLocaleDateString('ar-SA-u-nu-latn')
-  return `${format(window.start)} – ${format(window.end)}`
+  const start = new Date(window.start)
+  const end = new Date(window.end)
+  const sameDay = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth() && start.getDate() === end.getDate()
+  return sameDay ? formatDay(window.start) : `${formatDay(window.start)} – ${formatDay(window.end)}`
 }
 
 export function ticketsOpenedInRange<T extends { created_at?: string | null }>(tickets: T[], range: AnalyticsRange, now: number) {
@@ -257,10 +263,23 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
 
   return (
     <section className="panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+      <div className="perf-head">
         <div>
           <h2 style={{ fontSize: '16px', margin: 0 }}>مؤشرات الأداء</h2>
-          <small style={muted}>{stats.total} بلاغ في الفترة، منها {stats.finished} منجز أو مغلق. الفترة: {activePeriod}.</small>
+          <div className="perf-summary" aria-label="ملخص الفترة">
+            <div className="perf-chip perf-chip-period">
+              <span>الفترة</span>
+              <strong>{activePeriod}</strong>
+            </div>
+            <div className="perf-chip perf-chip-total">
+              <span>البلاغات</span>
+              <strong>{stats.total}</strong>
+            </div>
+            <div className="perf-chip perf-chip-done">
+              <span>المنجز أو المغلق</span>
+              <strong>{stats.finished}</strong>
+            </div>
+          </div>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <label style={dateLabel}>
@@ -290,9 +309,9 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
       </div>
       {dateError && <small style={{ ...muted, display: 'block', color: '#ef4444', marginTop: '-8px', marginBottom: '12px' }}>{dateError}</small>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(200px, calc((100% - 24px) / 3)), 1fr))', gap: '12px' }}>
+      <div className="perf-cards">
         {cards.map(([label, value, note]) => (
-          <div key={label} style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}>
+          <div key={label} className="perf-card">
             <small style={{ ...muted, fontWeight: 700 }}>{label}</small>
             <strong style={{ display: 'block', fontSize: '22px', margin: '4px 0', direction: 'rtl' }}>{value}</strong>
             <small style={muted}>{note}</small>

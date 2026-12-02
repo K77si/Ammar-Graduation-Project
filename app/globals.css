@@ -2177,6 +2177,92 @@ td.tech-reviews-cell {
   padding: 8px 12px 12px;
 }
 
+.perf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.perf-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.perf-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 128px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+.perf-chip span {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.perf-chip strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.perf-chip-total strong,
+.perf-chip-done strong {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.perf-chip-period {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.perf-chip-total {
+  background: color-mix(in srgb, #2563eb 10%, var(--surface));
+  color: #1d4ed8;
+  border-color: color-mix(in srgb, #2563eb 24%, var(--border));
+}
+
+.perf-chip-done {
+  background: color-mix(in srgb, #059669 10%, var(--surface));
+  color: #047857;
+  border-color: color-mix(in srgb, #059669 24%, var(--border));
+}
+
+.dark .perf-chip-total { color: #93c5fd; }
+.dark .perf-chip-done { color: #6ee7b7; }
+
+.perf-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(200px, calc((100% - 24px) / 3)), 1fr));
+  gap: 12px;
+}
+
+.perf-card {
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--perf-tone, var(--accent));
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+
+.perf-cards .perf-card:nth-child(1) { --perf-tone: #7c3aed; }
+.perf-cards .perf-card:nth-child(2) { --perf-tone: #2563eb; }
+.perf-cards .perf-card:nth-child(3) { --perf-tone: #d97706; }
+.perf-cards .perf-card:nth-child(4) { --perf-tone: #0891b2; }
+.perf-cards .perf-card:nth-child(5) { --perf-tone: #059669; }
+.perf-cards .perf-card:nth-child(6) { --perf-tone: #e11d48; }
+
 .tech-notes-toggle {
   margin-top: 6px;
   background: transparent;
