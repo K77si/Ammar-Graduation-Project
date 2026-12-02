@@ -22,7 +22,8 @@ import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { rememberNotices } from '@/lib/seen-notices'
-import { closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, staffTicketAction, ticketAction, ticketsToCsv } from '@/lib/workflow'
+import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
+import { adminCloseTicket, closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, staffTicketAction, ticketAction, ticketsToCsv } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
@@ -543,6 +544,13 @@ export default function Page() {
           items.push({
             id: `${ticket.id}-done-today`,
             message: `أُنجز البلاغ ${no} اليوم.`,
+            ticketId: ticket.id
+          })
+        }
+        if (isDelayed(ticket)) {
+          items.push({
+            id: lateTicketReminderNoticeId(ticket.id),
+            message: lateTicketReminderMessage(ticket.ticket_number),
             ticketId: ticket.id
           })
         }
@@ -1353,9 +1361,11 @@ export default function Page() {
               busy={ticketActionBusy}
               onRun={async (action, payload) => {
                 setTicketActionBusy(true)
-                const result = action === 'status'
-                  ? await staffTicketAction(supabase, selectedTicket.id, adminName, action, payload)
-                  : await ticketAction(supabase, selectedTicket.id, action, payload)
+                const result = action === 'admin_close'
+                  ? await adminCloseTicket(supabase, selectedTicket.id, selectedTicket, payload?.resolution)
+                  : action === 'status'
+                    ? await staffTicketAction(supabase, selectedTicket.id, adminName, action, payload)
+                    : await ticketAction(supabase, selectedTicket.id, action, payload)
                 setTicketActionBusy(false)
                 if (result.error) { setTicketActionMsg(result.error); return }
                 await fetchAllData(true)
@@ -1364,7 +1374,15 @@ export default function Page() {
                   const meta = readTicketMeta(fresh.data.title)
                   await openAdminTicket({ ...(fresh.data as TicketData), title: meta.problem, assigned_to: fresh.data.assigned_technician || null })
                 }
-                setTicketActionMsg(action === 'assign' ? 'تم تعيين الفني.' : action === 'note' ? 'تم حفظ الملاحظة.' : 'تم حفظ الإجراء.')
+                setTicketActionMsg(
+                  action === 'assign'
+                    ? 'تم تعيين الفني.'
+                    : action === 'note'
+                      ? 'تم حفظ الملاحظة.'
+                      : action === 'admin_close'
+                        ? 'تم إغلاق البلاغ.'
+                        : 'تم حفظ الإجراء.'
+                )
               }}
             />
             <h4 style={{ fontSize: '14px', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '6px' }}><MessageSquare size={16} /> المحادثة</h4>

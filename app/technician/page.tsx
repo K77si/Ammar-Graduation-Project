@@ -14,6 +14,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { statusLabel, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
+import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
 import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, isDelayed, sortTickets, staffTicketAction, ticketAction } from '@/lib/workflow'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { rankSimilar } from '@/lib/similar'
@@ -230,7 +231,7 @@ export default function TechnicianPage() {
               ticket.is_outage ? 'outage' : 'urgent'
             )
           } else if (isDelayed(ticket)) {
-            push(`${ticket.id}-delayed`, `بلاغ متأخر ${no} بلا فني منذ أكثر من يوم.`, 0, ticket.id, 'delayed')
+            push(lateTicketReminderNoticeId(ticket.id), lateTicketReminderMessage(ticket.ticket_number), 0, ticket.id, 'delayed')
           }
         })
         workRows.forEach((event) => {
@@ -276,7 +277,7 @@ export default function TechnicianPage() {
               notifyDesktop(`تقييم جديد على البلاغ ${no}`, `${ticket.rating}/5`, `${ticket.id}-rated`)
               hold(`${ticket.id}-rated`, `تقييم جديد على البلاغ ${no}: ${ticket.rating}/5.`, ticket.id, 'rating')
             } else if (before && isDelayed(ticket) && !before.delayed) {
-              notifyDesktop(`بلاغ متأخر ${no}`, 'بلا فني منذ أكثر من يوم.', `${ticket.id}-delayed`)
+              notifyDesktop(lateTicketReminderMessage(ticket.ticket_number), 'بلا فني منذ أكثر من يوم.', lateTicketReminderNoticeId(ticket.id))
             }
           })
         }

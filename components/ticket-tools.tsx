@@ -161,6 +161,20 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
         </Box>
       )}
 
+      {actor === 'admin' && !finished && (
+        <Box title="إغلاق البلاغ">
+          <p style={muted}>يُسجّل إغلاقاً إدارياً في سجل البلاغ. إن لم يكن منجزاً يُعلَّم منجزاً ثم يُغلق.</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRun('admin_close', { resolution: resolution.trim() })}
+            style={dangerBtn}
+          >
+            إغلاق البلاغ
+          </button>
+        </Box>
+      )}
+
       {actor === 'admin' && !finished && ticket.status !== 'منجزة' && (
         <Box title={unassigned ? 'تعيين فني' : 'إعادة التعيين'}>
           <Row>

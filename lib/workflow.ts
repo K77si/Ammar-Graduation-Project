@@ -165,6 +165,27 @@ export async function closeStale(supabase: SupabaseClient) {
   await supabase.rpc('close_stale_tickets')
 }
 
+const ADMIN_CLOSE_FALLBACK = 'إغلاق إداري من مدير النظام.'
+
+/** Admin-only: منجزة ثم مغلقة في إجراء واحد عبر ticket_action وحراسة الحالة. */
+export async function adminCloseTicket(
+  supabase: SupabaseClient,
+  ticketId: string,
+  ticket: { status: string; resolution?: string | null },
+  draftResolution?: string
+) {
+  if (ticket.status === 'ملغاة' || ticket.status === 'مغلقة') {
+    return { data: null, error: 'البلاغ منتهٍ.' }
+  }
+  let resolution = (draftResolution || ticket.resolution || '').trim()
+  if (ticket.status !== 'منجزة') {
+    if (resolution.length < 3) resolution = ADMIN_CLOSE_FALLBACK
+    const done = await ticketAction(supabase, ticketId, 'status', { status: 'منجزة', resolution })
+    if (done.error) return done
+  }
+  return ticketAction(supabase, ticketId, 'status', { status: 'مغلقة' })
+}
+
 export function monthKey(value?: string | null) {
   const date = new Date(value || '')
   if (Number.isNaN(date.getTime())) return ''
