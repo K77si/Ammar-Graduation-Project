@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { formatTicketNo } from '@/lib/display'
+import { downloadText } from '@/lib/workflow'
 
 type Ticket = {
   id: string
@@ -25,14 +26,40 @@ const RANGES = [
   { value: '30', label: 'آخر 30 يوماً' },
   { value: 'all', label: 'كل الفترات' }
 ] as const
-export type AnalyticsRange = (typeof RANGES)[number]['value']
+export type AnalyticsPreset = (typeof RANGES)[number]['value']
+export type AnalyticsRange = AnalyticsPreset | { from: string; to: string }
+
+function dayStart(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  return Number.isNaN(date.getTime()) ? null : date.getTime()
+}
+
+export function periodWindow(range: AnalyticsRange, now: number) {
+  if (range === 'all') return null
+  if (typeof range === 'string') return { start: now - Number(range) * DAY, end: Number.POSITIVE_INFINITY }
+  const start = dayStart(range.from)
+  const endDay = dayStart(range.to)
+  if (start === null || endDay === null) return null
+  const [from, to] = start <= endDay ? [start, endDay] : [endDay, start]
+  return { start: from, end: to + DAY - 1 }
+}
+
+export function periodLabel(range: AnalyticsRange) {
+  if (typeof range === 'string') return RANGES.find((item) => item.value === range)?.label || ''
+  const window = periodWindow(range, Date.now())
+  if (!window) return 'فترة محددة'
+  const format = (value: number) => new Date(value).toLocaleDateString('ar-SA-u-nu-latn')
+  return `${format(window.start)} – ${format(window.end)}`
+}
 
 export function ticketsOpenedInRange<T extends { created_at?: string | null }>(tickets: T[], range: AnalyticsRange, now: number) {
-  if (range === 'all') return tickets
-  const since = now - Number(range) * DAY
+  const window = periodWindow(range, now)
+  if (!window) return tickets
   return tickets.filter((ticket) => {
     const opened = new Date(ticket.created_at || '').getTime()
-    return !Number.isNaN(opened) && opened >= since
+    return !Number.isNaN(opened) && opened >= window.start && opened <= window.end
   })
 }
 
@@ -66,11 +93,38 @@ function ratingBadge(rating: number) {
 
 export function PerformancePanel({ tickets, events, technicians, showRaterNotes = false, onRangeChange }: { tickets: Ticket[]; events: StatusEvent[]; technicians: Technician[]; showRaterNotes?: boolean; onRangeChange?: (range: AnalyticsRange) => void }) {
   const [range, setRange] = useState<AnalyticsRange>('30')
+  const [preset, setPreset] = useState<AnalyticsPreset>('30')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [dateError, setDateError] = useState('')
+  const [rangeMenu, setRangeMenu] = useState(false)
   const chooseRange = (next: AnalyticsRange) => {
     setRange(next)
     onRangeChange?.(next)
   }
-  const [rangeMenu, setRangeMenu] = useState(false)
+  const applyDates = (nextFrom: string, nextTo: string) => {
+    setFromDate(nextFrom)
+    setToDate(nextTo)
+    if (!nextFrom && !nextTo) {
+      setDateError('')
+      chooseRange(preset)
+      return
+    }
+    if (!nextFrom || !nextTo) {
+      setDateError('اختر تاريخ البداية وتاريخ النهاية.')
+      return
+    }
+    setDateError('')
+    chooseRange({ from: nextFrom, to: nextTo })
+  }
+  const choosePreset = (next: AnalyticsPreset) => {
+    setPreset(next)
+    setFromDate('')
+    setToDate('')
+    setDateError('')
+    chooseRange(next)
+    setRangeMenu(false)
+  }
   const rangeMenuRef = useRef<HTMLDivElement>(null)
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({})
   const [now] = useState(() => Date.now())
@@ -92,8 +146,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
   }, [rangeMenu])
 
   const stats = useMemo(() => {
-    const since = range === 'all' ? 0 : now - Number(range) * DAY
-    const scoped = tickets.filter((ticket) => (time(ticket.created_at) ?? 0) >= since)
+    const scoped = ticketsOpenedInRange(tickets, range, now)
     const scopedIds = new Set(scoped.map((ticket) => ticket.id))
 
     const firstClaim = new Map<string, number>()
@@ -159,29 +212,76 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
     ['رضا الموظفين', stats.rating === null ? '—' : `${stats.rating.toFixed(1)} / 5`, `من ${stats.rated} تقييم`],
     ['نسبة إعادة الفتح', stats.reopenRate === null ? '—' : `${stats.reopenRate}%`, 'كلما قلّت كان الحل أدق']
   ]
+  const activePeriod = periodLabel(range)
+
+  const exportReport = () => {
+    const reviews = stats.perTech.flatMap((tech) => tech.reviews.map((review) => [
+      tech.name,
+      review.number ? formatTicketNo(review.number) : '',
+      review.rater,
+      review.rating,
+      ratingBadge(review.rating).label,
+      review.reason
+    ]))
+    const body = [
+      csvLine(['الفترة', activePeriod]),
+      csvLine(['البلاغات في الفترة', stats.total]),
+      csvLine(['المنجز أو المغلق', stats.finished]),
+      '',
+      csvLine(['مؤشرات الأداء', 'القيمة', 'التوضيح']),
+      ...cards.map((card) => csvLine(card)),
+      '',
+      csvLine(['أداء الفنيين', 'أنجز في الفترة', 'يعمل عليها الآن', 'متوسط وقت الحل', 'متوسط التقييم', 'عدد التقييمات']),
+      ...stats.perTech.map((tech) => csvLine([
+        tech.name,
+        tech.done,
+        tech.active,
+        formatDuration(tech.resolve),
+        tech.rating === null ? '' : tech.rating.toFixed(1),
+        tech.rated
+      ])),
+      '',
+      csvLine(['تقييمات الفنيين', 'رقم البلاغ', 'المقيّم', 'الدرجة', 'المستوى', 'التعليق']),
+      ...(reviews.length ? reviews.map((row) => csvLine(row)) : [csvLine(['لا توجد تقييمات في هذه الفترة'])])
+    ].join('\n')
+    const stamp = new Date().toISOString().slice(0, 10)
+    downloadText(`sanad-performance-${stamp}.csv`, `\uFEFF${body}`)
+  }
 
   return (
     <section className="panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
         <div>
           <h2 style={{ fontSize: '16px', margin: 0 }}>مؤشرات الأداء</h2>
-          <small style={muted}>{stats.total} بلاغ في الفترة، منها {stats.finished} منجز أو مغلق.</small>
+          <small style={muted}>{stats.total} بلاغ في الفترة، منها {stats.finished} منجز أو مغلق. الفترة: {activePeriod}.</small>
         </div>
-        <div ref={rangeMenuRef} style={{ position: 'relative' }}>
-          <button type="button" aria-label="الفترة" aria-haspopup="listbox" aria-expanded={rangeMenu} onClick={() => setRangeMenu((open) => !open)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer' }}>
-            {RANGES.find((item) => item.value === range)?.label}
-          </button>
-          {rangeMenu && (
-            <div role="listbox" aria-label="الفترة" style={{ position: 'absolute', zIndex: 30, top: 'calc(100% + 4px)', left: 0, minWidth: '100%', background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '4px', boxShadow: 'var(--shadow)' }}>
-              {RANGES.map((item) => (
-                <button key={item.value} type="button" role="option" aria-selected={range === item.value} onClick={() => { chooseRange(item.value); setRangeMenu(false) }} style={{ display: 'block', width: '100%', textAlign: 'right', whiteSpace: 'nowrap', background: range === item.value ? 'var(--accent-light)' : 'transparent', color: 'inherit', border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer' }}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <label style={dateLabel}>
+            من
+            <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => applyDates(event.target.value, toDate)} aria-label="بداية الفترة" style={dateInput} />
+          </label>
+          <label style={dateLabel}>
+            إلى
+            <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => applyDates(fromDate, event.target.value)} aria-label="نهاية الفترة" style={dateInput} />
+          </label>
+          <button type="button" onClick={exportReport} style={exportButton}>تصدير</button>
+          <div ref={rangeMenuRef} style={{ position: 'relative' }}>
+            <button type="button" aria-label="الفترة" aria-haspopup="listbox" aria-expanded={rangeMenu} onClick={() => setRangeMenu((open) => !open)} style={{ background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 10px', cursor: 'pointer' }}>
+              {typeof range === 'string' ? RANGES.find((item) => item.value === range)?.label : 'فترة محددة'}
+            </button>
+            {rangeMenu && (
+              <div role="listbox" aria-label="الفترة" style={{ position: 'absolute', zIndex: 30, top: 'calc(100% + 4px)', left: 0, minWidth: '100%', background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '4px', boxShadow: 'var(--shadow)' }}>
+                {RANGES.map((item) => (
+                  <button key={item.value} type="button" role="option" aria-selected={range === item.value} onClick={() => choosePreset(item.value)} style={{ display: 'block', width: '100%', textAlign: 'right', whiteSpace: 'nowrap', background: range === item.value ? 'var(--accent-light)' : 'transparent', color: 'inherit', border: 'none', borderRadius: '6px', padding: '6px 10px', cursor: 'pointer' }}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+      {dateError && <small style={{ ...muted, display: 'block', color: '#ef4444', marginTop: '-8px', marginBottom: '12px' }}>{dateError}</small>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(200px, calc((100% - 24px) / 3)), 1fr))', gap: '12px' }}>
         {cards.map(([label, value, note]) => (
@@ -251,4 +351,11 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
   )
 }
 
+function csvLine(values: unknown[]) {
+  return values.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')
+}
+
 const muted: CSSProperties = { color: 'var(--text-muted)', fontSize: '12px' }
+const dateLabel: CSSProperties = { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: 'var(--text-muted)', fontWeight: 700 }
+const dateInput: CSSProperties = { background: 'var(--field)', color: 'inherit', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '6px 8px', font: 'inherit' }
+const exportButton: CSSProperties = { background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '8px 12px', fontWeight: 700, cursor: 'pointer' }
