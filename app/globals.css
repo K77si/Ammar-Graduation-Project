@@ -826,6 +826,7 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   align-items: center;
   gap: 8px;
   flex: 0 1 auto;
+  align-self: flex-end;
 }
 
 .employee-portal-toolbar {
