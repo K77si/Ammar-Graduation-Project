@@ -783,6 +783,77 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   color: #9333ea;
 }
 
+.tech-queue-tag--critical {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.12);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.outage-confirm-box {
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(180, 83, 9, 0.06);
+}
+
+.outage-vote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.outage-vote-actions button {
+  border: 1px solid #c4b5fd;
+  background: var(--field, #f8fafc);
+  color: inherit;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.outage-vote-actions button.is-on {
+  background: #8b5cf6;
+  border-color: #8b5cf6;
+  color: #fff;
+}
+
+.outage-vote-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.outage-head-question {
+  border-top: 1px dashed rgba(180, 83, 9, 0.35);
+  padding-top: 10px;
+}
+
+.outage-critical-tag {
+  display: inline-flex;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.12);
+}
+
+.outage-tech-sentence {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--field);
+  border: 1px solid var(--border);
+}
+
 .tech-queue-requester-cell {
   min-width: 0;
 }

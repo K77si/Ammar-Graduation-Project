@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt, unpackSitePlace } from '@/lib/display'
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
 import { noteAudienceLabel, packNoteBody, parseTicketNote, visibleTicketNotes, type NoteAudience, type TicketNoteRow } from '@/lib/internal-note'
+import { OutageConfirmPanel } from '@/components/outage-confirm-panel'
 import { ADMIN_CLOSE_REASONS, AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
 type TechnicianOption = { id: string; name: string; availability?: string | null; openCount: number }
@@ -14,11 +15,13 @@ type ToolsProps = {
   ticket: WorkflowTicket
   actor: 'employee' | 'head' | 'technician' | 'admin'
   userId: string
+  department?: string
   technicians: TechnicianOption[]
   events: EventRow[]
   notes: NoteRow[]
   busy: boolean
   onRun: (action: string, payload?: Record<string, string>) => Promise<void>
+  onOutageChanged?: () => void | Promise<void>
   resolutionDraft?: string
   showRating?: boolean
   claimHint?: string
@@ -29,7 +32,7 @@ export function TicketTools(props: ToolsProps) {
   return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} />
 }
 
-function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun, resolutionDraft, showRating, claimHint = '' }: ToolsProps) {
+function Tools({ ticket, actor, userId, department = '', technicians, events, notes, busy, onRun, onOutageChanged, resolutionDraft, showRating, claimHint = '' }: ToolsProps) {
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState(resolutionDraft || ticket.resolution || '')
   const [note, setNote] = useState('')
@@ -85,6 +88,16 @@ function Tools({ ticket, actor, userId, technicians, events, notes, busy, onRun,
           <b>سبب الأهمية: </b>{ticket.priority_reason}
         </p>
       )}
+      <OutageConfirmPanel
+        ticket={ticket}
+        role={actor === 'head' ? 'department_head' : actor === 'employee' ? 'user' : actor === 'technician' ? 'technician' : actor === 'admin' ? 'admin' : 'user'}
+        userId={userId}
+        department={department}
+        isHead={actor === 'head'}
+        events={events}
+        onChanged={onOutageChanged || (async () => {})}
+        showStaffSummary={actor === 'technician' || actor === 'admin'}
+      />
       {ticket.resolution && <p style={{ margin: 0, fontSize: '13px' }}><b>{ticket.status === 'منجزة' || ticket.status === 'مغلقة' ? 'الحل:' : 'الحل السابق (قبل إعادة الفتح):'}</b> {ticket.resolution}</p>}
       {ticket.cancel_reason && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب الإلغاء:</b> {ticket.cancel_reason}</p>}
       {ticket.rating_reason && (actor === 'admin' || (actor === 'technician' && showRating)) && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب التقييم:</b> {ticket.rating_reason}</p>}
@@ -263,7 +276,7 @@ function isSanadQuestion(note?: string | null) {
 }
 
 export function TicketHistory({ events }: { events: EventRow[] }) {
-  const logged = events.filter((event) => !isSanadQuestion(event.note))
+  const logged = events.filter((event) => !isSanadQuestion(event.note) && !(event.note || '').trim().startsWith('تأكيد تعطل ·'))
   const [origin, setOrigin] = useState<'الكل' | 'يدوي' | 'سند'>('الكل')
   const visible = logged.filter((event) => origin === 'الكل' || originOf(event.source, event.note) === origin)
   const rows: Array<EventRow & { extra?: string }> = []

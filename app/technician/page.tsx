@@ -15,6 +15,7 @@ import { TicketConversation } from '@/components/ticket-conversation'
 import { statusLabel, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
+import { criticalOutageTicket, yesCountsByTicket } from '@/lib/outage-confirm'
 import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, isDelayed, sortTickets, staffTicketAction, ticketAction } from '@/lib/workflow'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { rankSimilar } from '@/lib/similar'
@@ -152,6 +153,7 @@ export default function TechnicianPage() {
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
   const [notes, setNotes] = useState<Array<{ id: string; author_name: string; body: string; created_at: string }>>([])
   const [sanadReplied, setSanadReplied] = useState<Record<string, true>>({})
+  const [outageYes, setOutageYes] = useState<Map<string, number>>(new Map())
 
 
   const fetchQueue = async (silent = false) => {
@@ -163,13 +165,14 @@ export default function TechnicianPage() {
     void closeStale(supabase)
 
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-    const [{ data: ticketsData }, { data: profiles }, { data: settings }, { data: templateRows }, { data: sanadReplyRows }, { data: workEvents }] = await Promise.all([
+    const [{ data: ticketsData }, { data: profiles }, { data: settings }, { data: templateRows }, { data: sanadReplyRows }, { data: workEvents }, { data: outageVoteRows }] = await Promise.all([
       supabase.from('tickets').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, full_name, department, employee_number'),
       supabase.from('system_settings').select('email_alerts').eq('id', 'main_settings').maybeSingle(),
       supabase.from('reply_templates').select('id, body').order('sort_order', { ascending: true }),
       supabase.from('ticket_events').select('ticket_id, note').ilike('note', 'سند · رد%'),
-      supabase.from('ticket_events').select('id, ticket_id, from_status, to_status, note, actor_name, created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(200)
+      supabase.from('ticket_events').select('id, ticket_id, from_status, to_status, note, actor_name, created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(200),
+      supabase.from('ticket_events').select('ticket_id, id, actor_name, note, created_at').ilike('note', 'تأكيد تعطل ·%')
     ])
     const marks: Record<string, true> = {}
     ;(sanadReplyRows || []).forEach((row) => { if (row.ticket_id) marks[row.ticket_id] = true })
@@ -183,7 +186,9 @@ export default function TechnicianPage() {
         const storedAssignee = (ticket as TicketItem & { assigned_technician?: string | null }).assigned_technician
         return { ...ticket, title: meta.problem, assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
       })
-      setTickets(sortTickets(mapped))
+      const yesMap = yesCountsByTicket((outageVoteRows || []) as Array<{ ticket_id: string; id: string; actor_name: string; note?: string | null; created_at: string }>)
+      setOutageYes(yesMap)
+      setTickets(sortTickets(mapped, (ticket) => criticalOutageTicket(ticket, yesMap)))
       const uid = userIdRef.current
       const myName = userNameRef.current
       const previous = seenTickets.current
@@ -758,6 +763,7 @@ export default function TechnicianPage() {
                 showStatus
                 emptyText={query.trim() || ticketNoQuery.trim() ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مُسندة إليك حالياً.'}
                 sanadReplied={sanadReplied}
+                outageYes={outageYes}
               />
             </section>
           )}
@@ -772,7 +778,7 @@ export default function TechnicianPage() {
                   <button key={item} type="button" onClick={() => setFilter(item)} className={filter === item ? 'tab-active' : ''}>{item}</button>
                 ))}
               </div>
-              <TicketTable loading={loading} tickets={visibleTickets} names={names} numbers={staffNumbers} departments={departments} onOpen={openTicket} showStatus={filter === 'الكل'} emptyText={query.trim() || ticketNoQuery.trim() || filter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'} sanadReplied={sanadReplied} />
+              <TicketTable loading={loading} tickets={visibleTickets} names={names} numbers={staffNumbers} departments={departments} onOpen={openTicket} showStatus={filter === 'الكل'} emptyText={query.trim() || ticketNoQuery.trim() || filter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'} sanadReplied={sanadReplied} outageYes={outageYes} />
             </section>
           )}
         </div>
@@ -819,7 +825,7 @@ export default function TechnicianPage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: actionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating claimHint={selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && !acceptsNewTicket(availability) ? `حالتك ${availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.` : ''} onRun={runTicket} />
+            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} department="" technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating claimHint={selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && !acceptsNewTicket(availability) ? `حالتك ${availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.` : ''} onRun={runTicket} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} />
             {similarSolved.length > 0 && (
               <details className="fold" style={{ border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '10px 12px', margin: '0 0 12px' }}>
                 <summary>حلول بلاغات مشابهة ({similarSolved.length})</summary>
@@ -875,7 +881,7 @@ export default function TechnicianPage() {
   )
 }
 
-function TicketTable({ loading, tickets, names, numbers, departments, onOpen, showStatus, emptyText, sanadReplied }: { loading: boolean; tickets: TicketItem[]; names: Record<string, string>; numbers?: Record<string, string>; departments?: Record<string, string>; onOpen: (ticket: TicketItem) => void; showStatus?: boolean; emptyText?: string; sanadReplied?: Record<string, true> }) {
+function TicketTable({ loading, tickets, names, numbers, departments, onOpen, showStatus, emptyText, sanadReplied, outageYes }: { loading: boolean; tickets: TicketItem[]; names: Record<string, string>; numbers?: Record<string, string>; departments?: Record<string, string>; onOpen: (ticket: TicketItem) => void; showStatus?: boolean; emptyText?: string; sanadReplied?: Record<string, true>; outageYes?: Map<string, number> }) {
   if (loading) return <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
   if (tickets.length === 0) return <div className="empty-state">{emptyText || 'لا توجد بلاغات مسجلة حالياً.'}</div>
   return (
@@ -912,6 +918,7 @@ function TicketTable({ loading, tickets, names, numbers, departments, onOpen, sh
                   {(ticket.is_outage || ticket.is_private || late || sanadReplied?.[ticket.id]) && (
                     <span className="tech-queue-tags">
                       {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
+                      {criticalOutageTicket(ticket, outageYes || new Map()) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
                       {ticket.is_private && <span className="tech-queue-tag">خاص</span>}
                       {late && <span className="tech-queue-tag tech-queue-tag--late">متأخر</span>}
                       {sanadReplied?.[ticket.id] && <span className="sanad-reply-mark">رد بسند</span>}

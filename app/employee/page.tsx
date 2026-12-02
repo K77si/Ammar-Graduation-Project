@@ -17,7 +17,8 @@ import { loadTicketEvents } from '@/lib/ticket-events'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
 import { useTheme } from '@/lib/theme'
 import { useDismissOnOutside } from '@/lib/use-dismiss-on-outside'
-import { FAULT_TYPES, closeStale, isActive, quickTips, sortTickets, suggestFault, suggestPriority, ticketAction, withinDays } from '@/lib/workflow'
+import { criticalOutageTicket, yesCountsByTicket } from '@/lib/outage-confirm'
+import { FAULT_TYPES, ACTIVE_STATUSES, closeStale, isActive, quickTips, sortTickets, suggestFault, suggestPriority, ticketAction, withinDays } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { Ltr } from '@/lib/bidi'
 
@@ -86,6 +87,7 @@ export default function EmployeePage() {
   const [employeeNumber, setEmployeeNumber] = useState('')
   const [isHead, setIsHead] = useState(false)
   const [headDepartment, setHeadDepartment] = useState('')
+  const [outageYes, setOutageYes] = useState<Map<string, number>>(new Map())
   const isHeadRef = useRef(false)
   const headDeptRef = useRef('')
   const ownerDepartments = useRef<Record<string, string>>({})
@@ -199,7 +201,18 @@ export default function EmployeePage() {
       const storedAssignee = (ticket as TicketItem & { assigned_technician?: string | null }).assigned_technician
       return { ...ticket, title: meta.problem, assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
     })
-    setTickets(sortTickets(scoped))
+    const outageIds = scoped.filter((item) => item.is_outage).map((item) => item.id)
+    let yesMap = new Map<string, number>()
+    if (outageIds.length > 0) {
+      const voteEvents = await supabase
+        .from('ticket_events')
+        .select('ticket_id, id, actor_name, note, created_at')
+        .in('ticket_id', outageIds)
+        .ilike('note', 'تأكيد تعطل ·%')
+      yesMap = yesCountsByTicket((voteEvents.data || []) as Array<{ ticket_id: string; id: string; actor_name: string; note?: string | null; created_at: string }>)
+    }
+    setOutageYes(yesMap)
+    setTickets(sortTickets(scoped, (ticket) => criticalOutageTicket(ticket, yesMap)))
     if (!silent) setLoading(false)
     const previous = seenStatuses.current
     if (previous && showAlerts) {
@@ -393,6 +406,23 @@ export default function EmployeePage() {
       setErrorMsg('اذكر سبب توقف العمل في البلاغ العاجل.')
       setSubmitting(false)
       return
+    }
+    if (!outageMode) {
+      const dept = headDepartment || headDeptRef.current
+      const merge = await supabase
+        .from('tickets')
+        .select('id, ticket_number')
+        .eq('is_outage', true)
+        .eq('affected_department', dept)
+        .eq('fault_type', faultType)
+        .in('status', [...ACTIVE_STATUSES])
+        .limit(1)
+        .maybeSingle()
+      if (merge.data?.ticket_number) {
+        setSubmitting(false)
+        setErrorMsg(`يوجد تعطل قسم مفتوح لنفس العطل برقم ${formatTicketNo(merge.data.ticket_number)}. اضغط «عندي نفس العطل» عليه بدلاً من فتح بلاغ جديد.`)
+        return
+      }
     }
     const { data, error } = await supabase.from('tickets').insert([{
       title: title.trim(),
@@ -829,7 +859,12 @@ export default function EmployeePage() {
                     <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
                     <td className="tech-queue-problem-cell">
                       <p className="tech-queue-problem" dir="auto">{t.title}</p>
-                      {t.is_outage ? <span className="tech-queue-tags"><span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span></span> : null}
+                      {t.is_outage ? (
+                        <span className="tech-queue-tags">
+                          <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>
+                          {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span> : null}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
                     <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
@@ -865,6 +900,7 @@ export default function EmployeePage() {
                         <span className="tech-queue-tags">
                           {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
                           {t.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
+                          {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
                           {t.is_private && <span className="tech-queue-tag">خاص</span>}
                         </span>
                       ) : null}
@@ -911,7 +947,7 @@ export default function EmployeePage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: 0, color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} />
+            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} />
             {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
 
             {/* الردود */}

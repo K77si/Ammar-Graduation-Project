@@ -1369,6 +1369,7 @@ export default function Page() {
               events={ticketEvents}
               notes={ticketNotes}
               busy={ticketActionBusy}
+              onOutageChanged={async () => { if (selectedTicket) await openAdminTicket(selectedTicket) }}
               onRun={async (action, payload) => {
                 setTicketActionBusy(true)
                 const result = action === 'admin_close'

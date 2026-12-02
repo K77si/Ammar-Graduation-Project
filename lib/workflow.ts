@@ -118,10 +118,16 @@ export function asFault(value?: string | null): (typeof FAULT_TYPES)[number] {
   return (FAULT_TYPES as readonly string[]).includes(value || '') ? value as (typeof FAULT_TYPES)[number] : 'أخرى'
 }
 
-export function sortTickets<T extends { priority?: string | null; created_at?: string | null; is_outage?: boolean | null; status?: string | null }>(rows: T[]) {
+export function sortTickets<T extends { id?: string; priority?: string | null; created_at?: string | null; is_outage?: boolean | null; status?: string | null }>(
+  rows: T[],
+  outageCritical?: (ticket: T) => boolean
+) {
+  const critical = outageCritical || (() => false)
   return [...rows].sort((a, b) => {
     const active = Number(isActive(b.status)) - Number(isActive(a.status))
     if (active) return active
+    const top = Number(critical(b)) - Number(critical(a))
+    if (top) return top
     const outage = Number(Boolean(b.is_outage)) - Number(Boolean(a.is_outage))
     if (outage) return outage
     const urgent = Number(b.priority === 'عاجل') - Number(a.priority === 'عاجل')
