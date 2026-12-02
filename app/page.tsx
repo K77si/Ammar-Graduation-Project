@@ -956,7 +956,7 @@ export default function Page() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   {settingTab === 'عام' && (
                     <>
-                      <ToggleOption label="اقتراح نوع العطل من نص البلاغ" desc="يقترح نوع العطل من وصف المشكلة، ويمكن للموظف تغييره." checked={sysSettings.auto_assign} onChange={() => setSysSettings({...sysSettings, auto_assign: !sysSettings.auto_assign})} dark={dark} />
+                      <ToggleOption label="اقترح نوع الحل من نص البلاغ" desc="يقترح نوع الحل من وصف المشكلة، ويمكن للموظف تغييره." checked={sysSettings.auto_assign} onChange={() => setSysSettings({...sysSettings, auto_assign: !sysSettings.auto_assign})} dark={dark} />
                       <div>
                         <div style={{ fontSize: '13px', marginBottom: '6px' }}>الأقسام</div>
                                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
