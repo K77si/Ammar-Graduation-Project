@@ -110,12 +110,18 @@ export function OutageConfirmPanel({ ticket, role, userId, department, isHead, e
         {tally.critical ? <span className="outage-critical-tag">فائق الأهمية</span> : null}
       </p>
       {mayVote && (
-        <div className="outage-vote-actions">
-          <button type="button" disabled={busy} className={tally.myVote === 'yes' ? 'is-on' : ''} onClick={() => void vote('yes')}>
-            عندي نفس العطل
+        <div className="outage-vote-actions outage-choice-row" role="group" aria-label="تأكيد تعطل القسم">
+          <button type="button" disabled={busy} aria-pressed={tally.myVote === 'yes'} className={`outage-choice-card${tally.myVote === 'yes' ? ' is-on' : ''}`} onClick={() => void vote('yes')}>
+            <span className="outage-choice-dot" aria-hidden="true" />
+            <span className="outage-choice-copy">
+              <span className="outage-choice-label">عندي نفس العطل</span>
+            </span>
           </button>
-          <button type="button" disabled={busy} className={tally.myVote === 'no' ? 'is-on' : ''} onClick={() => void vote('no')}>
-            ما عندي
+          <button type="button" disabled={busy} aria-pressed={tally.myVote === 'no'} className={`outage-choice-card${tally.myVote === 'no' ? ' is-on' : ''}`} onClick={() => void vote('no')}>
+            <span className="outage-choice-dot" aria-hidden="true" />
+            <span className="outage-choice-copy">
+              <span className="outage-choice-label">ما عندي</span>
+            </span>
           </button>
         </div>
       )}

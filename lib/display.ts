@@ -1,3 +1,5 @@
+import { employeeNumberSchema, passwordSchema } from '@/lib/validation'
+
 export function timeGreeting(now = new Date()) {
   const hour = now.getHours()
   if (hour >= 5 && hour < 12) return 'صباح الخير'
@@ -173,11 +175,12 @@ export function randomEmployeeNumber() {
 }
 
 export function isEmployeeNumber(value: string) {
-  return /^\d{4,}$/.test(value)
+  return employeeNumberSchema.safeParse(value).success
 }
 
 export function employeeNumberError(value: string) {
-  if (!isEmployeeNumber(value)) return 'رقم الموظف يجب أن يكون 4 أرقام على الأقل.'
+  const parsed = employeeNumberSchema.safeParse(value)
+  if (!parsed.success) return parsed.error.issues[0]?.message || 'رقم الموظف يجب أن يكون 4 أرقام على الأقل.'
   return ''
 }
 
@@ -189,11 +192,8 @@ export function passwordRuleText(strict = false) {
 }
 
 export function passwordError(password: string, strict = false) {
-  if (password.length < 6) return 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
-  if (password === '123456') return 'كلمة المرور 123456 غير مسموحة. اختر كلمة أخرى.'
-  if (strict && (password.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(password) || !/\d/.test(password))) {
-    return 'المصادقة الصارمة تتطلب 8 أحرف على الأقل، وفيها حرف ورقم.'
-  }
+  const parsed = passwordSchema(strict).safeParse(password)
+  if (!parsed.success) return parsed.error.issues[0]?.message || 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
   return ''
 }
 

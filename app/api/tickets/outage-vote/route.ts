@@ -1,6 +1,7 @@
 import { departmentLabel } from '@/lib/display'
-import { employeeMayVote, outageVoteNote, type OutageVoteKind } from '@/lib/outage-confirm'
+import { employeeMayVote, outageVoteNote } from '@/lib/outage-confirm'
 import { getActor, serviceClient } from '@/lib/server-auth'
+import { outageVoteSchema } from '@/lib/validation'
 import { isActive } from '@/lib/workflow'
 
 export async function POST(request: Request) {
@@ -9,8 +10,9 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null) as { ticketId?: string; vote?: string } | null
   const ticketId = (body?.ticketId || '').trim()
-  const vote = body?.vote === 'no' ? 'no' : body?.vote === 'yes' ? 'yes' : ''
-  if (!ticketId || !vote) return Response.json({ error: 'اختر تأكيداً صحيحاً.' }, { status: 400 })
+  const parsedVote = outageVoteSchema.safeParse(body?.vote)
+  if (!ticketId || !parsedVote.success) return Response.json({ error: 'اختر تأكيداً صحيحاً.' }, { status: 400 })
+  const vote = parsedVote.data
 
   const admin = serviceClient()
   const { data: profile } = await admin.from('profiles').select('full_name, department, role, must_change_password, is_approved').eq('id', actor.id).maybeSingle()
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
   }
   if (!isActive(ticket.status)) return Response.json({ error: 'البلاغ منتهٍ.' }, { status: 400 })
 
-  const note = outageVoteNote(vote as OutageVoteKind, actor.id)
+  const note = outageVoteNote(vote, actor.id)
   const inserted = await admin.from('ticket_events').insert({
     ticket_id: ticketId,
     actor_name: profile.full_name || 'موظف',

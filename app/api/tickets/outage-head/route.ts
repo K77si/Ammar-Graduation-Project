@@ -1,6 +1,7 @@
 import { departmentLabel } from '@/lib/display'
 import { headNeedsOutageReview, OUTAGE_DEMOTED_NOTE, OUTAGE_HEAD_NO, OUTAGE_HEAD_YES, tallyOutageVotes } from '@/lib/outage-confirm'
 import { getActor, serviceClient } from '@/lib/server-auth'
+import { outageVoteSchema } from '@/lib/validation'
 import { isActive } from '@/lib/workflow'
 
 export async function POST(request: Request) {
@@ -9,8 +10,9 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null) as { ticketId?: string; answer?: string } | null
   const ticketId = (body?.ticketId || '').trim()
-  const answer = body?.answer === 'no' ? 'no' : body?.answer === 'yes' ? 'yes' : ''
-  if (!ticketId || !answer) return Response.json({ error: 'اختر نعم أو لا.' }, { status: 400 })
+  const parsedAnswer = outageVoteSchema.safeParse(body?.answer)
+  if (!ticketId || !parsedAnswer.success) return Response.json({ error: 'اختر نعم أو لا.' }, { status: 400 })
+  const answer = parsedAnswer.data
 
   const admin = serviceClient()
   const { data: profile } = await admin.from('profiles').select('full_name, department, role, must_change_password, is_approved').eq('id', actor.id).maybeSingle()

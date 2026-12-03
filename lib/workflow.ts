@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { rankSimilar } from '@/lib/similar'
+import { adminCloseReasonSchema } from '@/lib/validation'
 
 export const FAULT_TYPES = ['طابعة', 'شبكة', 'حساب', 'جهاز', 'برامج', 'أخرى'] as const
 export const PRIORITIES = ['عادي', 'عاجل'] as const
@@ -196,15 +197,16 @@ export async function adminCloseTicket(
     return { data: null, error: 'البلاغ منتهٍ.' }
   }
   const closeReason = (opts?.closeReason || '').trim()
-  if (!ADMIN_CLOSE_REASONS.includes(closeReason as (typeof ADMIN_CLOSE_REASONS)[number])) {
-    return { data: null, error: 'اختر سبب الإغلاق.' }
+  const parsedReason = adminCloseReasonSchema().safeParse(closeReason)
+  if (!parsedReason.success) {
+    return { data: null, error: parsedReason.error.issues[0]?.message || 'اختر سبب الإغلاق.' }
   }
-  const resolution = adminCloseResolution(closeReason, ticket, opts?.draftResolution)
+  const resolution = adminCloseResolution(parsedReason.data, ticket, opts?.draftResolution)
   if (ticket.status !== 'منجزة') {
     const done = await ticketAction(supabase, ticketId, 'status', { status: 'منجزة', resolution })
     if (done.error) return done
   } else {
-    const noted = await ticketAction(supabase, ticketId, 'note', { body: `سبب الإغلاق الإداري: ${closeReason}` })
+    const noted = await ticketAction(supabase, ticketId, 'note', { body: `سبب الإغلاق الإداري: ${parsedReason.data}` })
     if (noted.error) return noted
   }
   return ticketAction(supabase, ticketId, 'status', { status: 'مغلقة' })
