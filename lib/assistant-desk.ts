@@ -728,7 +728,13 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
     if (!next.length) {
       const processing = desk.rows.filter((row) => row.status === 'قيد المعالجة').length
       const mine = mineTickets(desk, actor).length
-      return say(`ما فيه بلاغ بانتظار الاستلام. قيد المعالجة الآن ${processing}، والمسند إليك ${mine}. افتح «بلاغاتي» أو قائمة البلاغات.`, { kind: 'stats' })
+      return say(`ما فيه بلاغ بانتظار الاستلام. قيد المعالجة الآن ${processing}، والمسند إليك ${mine}.`, {
+        kind: 'action',
+        choices: [
+          { id: 'waiting', label: 'بانتظار الاستلام' },
+          { id: 'mine', label: 'بلاغاتي' }
+        ]
+      })
     }
     return say(listLines(next, actor.id, desk.names, 'ابدأ بهذه البلاغات'), { kind: 'stats' })
   }
