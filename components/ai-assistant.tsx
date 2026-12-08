@@ -117,7 +117,11 @@ const GROUP_HINT: Record<string, string> = {
   'المتابعة': 'مين يشتغل على بلاغات قسمك، وهذا الأسبوع مقارنة بالسابق.',
   'تقرير القسم': 'ترسل جملة إلى تنبيهات مدير النظام، وتعرض التقييمات الضعيفة داخل قسمك.',
   'الطابور': 'من أين تبدأ، وما لم يُستلم بعد، وما تأخر أكثر من يوم.',
-  'بلاغاتي': 'البلاغات المسندة إليك، والفعالة الآن، وتسليم الوردية.'
+  'بلاغاتي': 'البلاغات المسندة إليك، والفعالة الآن، وتسليم الوردية.',
+  'على البلاغ': 'إجراءات هذا البلاغ. إذا كان مع فني آخر يُقال اسمه، والتنفيذ بعد التأكيد.',
+  'حسابات': 'إنشاء الحسابات وتعديلها، والاعتماد، والبيانات الناقصة.',
+  'بلاغات': 'تقارير اليوم والأسبوع. «المفتوحة فقط» تعني حالة مفتوحة بانتظار الاستلام.',
+  'إعدادات': 'نسخ حل منجز إلى الأسئلة الشائعة.'
 }
 
 const INTRO: Record<Persona, string> = {
@@ -617,7 +621,7 @@ export function AiAssistant({
         {notices}
         {reply && (
           <div className="ai-box-reply">
-            <span className="ai-turn-who"><SanadMark size={14} /> سند</span>
+            <span className="ai-turn-who"><SanadMark size={20} /> سند</span>
             {replyDetails}
           </div>
         )}
@@ -640,7 +644,7 @@ export function AiAssistant({
           <div key={`past-${index}`} className="ai-turn">
             <p className="ai-thread-q">{turn.q}</p>
             <div className="ai-thread-a">
-              <span className="ai-turn-who"><SanadMark size={14} /> سند</span>
+              <span className="ai-turn-who"><SanadMark size={20} /> سند</span>
               <p>{visibleAnswer(turn.a) || 'تعذّر عرض هذا الرد. أعد السؤال.'}</p>
             </div>
           </div>
@@ -649,7 +653,7 @@ export function AiAssistant({
           <div className="ai-turn">
             {lastQuestion ? <p className="ai-thread-q">{lastQuestion}</p> : null}
             <div className="ai-thread-a">
-              <span className="ai-turn-who"><SanadMark size={14} /> سند</span>
+              <span className="ai-turn-who"><SanadMark size={20} /> سند</span>
               {replyDetails}
             </div>
           </div>
@@ -659,9 +663,16 @@ export function AiAssistant({
       </div>
       <div className="ai-dock">
         {!welcome && !guiding && visiblePrompts.length > 0 ? (
-          <div className="ai-gemini-prompts ai-dock-chips">
-            {visiblePrompts.map((prompt) => (
-              <button key={prompt.question} type="button" disabled={!ready || loading} onClick={() => void send({ question: prompt.question })}>{prompt.label}</button>
+          <div className="ai-dock-groups">
+            {groups.map((group) => (
+              <div key={group} className="ai-dock-group">
+                <p className="ai-gemini-group-label">{group}</p>
+                <div className="ai-gemini-prompts ai-dock-chips">
+                  {visiblePrompts.filter((prompt) => prompt.group === group).map((prompt) => (
+                    <button key={prompt.question} type="button" disabled={!ready || loading} onClick={() => void send({ question: prompt.question })}>{prompt.label}</button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         ) : null}

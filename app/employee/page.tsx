@@ -858,7 +858,7 @@ export default function EmployeePage() {
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
                     <td className="tech-queue-problem-cell">
-                      <p className="tech-queue-problem" dir="auto">{t.title}</p>
+                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
                       {t.is_outage ? (
                         <span className="tech-queue-tags">
                           <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>
@@ -895,7 +895,7 @@ export default function EmployeePage() {
                   <tr key={t.id} onClick={() => openTicket(t)}>
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="tech-queue-problem-cell">
-                      <p className="tech-queue-problem" dir="auto">{t.title}</p>
+                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
                       {(t.status === 'بانتظار الموظف' && t.user_id === userId) || t.is_outage || t.is_private ? (
                         <span className="tech-queue-tags">
                           {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}

@@ -755,7 +755,9 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   -webkit-line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
+  direction: rtl;
   unicode-bidi: isolate;
+  text-align: right;
 }
 
 .tech-queue-tags {
@@ -2273,6 +2275,13 @@ details.fold[open] > summary::after {
   border-start-end-radius: 4px;
 }
 
+.bubble-text {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  word-break: break-word;
+}
+
 .bubble-head {
   display: flex;
   justify-content: space-between;
@@ -2705,6 +2714,20 @@ details.fold[open] > summary::after {
   padding-top: 12px;
 }
 
+.ai-dock-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 168px;
+  overflow: auto;
+}
+
+.ai-dock-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .ai-gemini:not(.ai-gemini-compact) .ai-dock-chips {
   flex-direction: row;
   flex-wrap: nowrap;
@@ -2751,9 +2774,9 @@ details.fold[open] > summary::after {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   color: #7c3aed;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -2779,9 +2802,14 @@ details.fold[open] > summary::after {
 }
 
 .ai-thread-a {
-  background: var(--field);
-  border: 1px solid var(--border);
+  background: var(--surface);
+  border: 1px solid #ddd6fe;
   color: var(--text);
+  font-weight: 700;
+}
+
+.dark .ai-thread-a {
+  border-color: #4c1d95;
 }
 
 .ai-thread-a p {

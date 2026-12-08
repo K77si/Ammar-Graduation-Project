@@ -22,7 +22,7 @@ export function TicketConversation({ requester, problem, messages }: { requester
               <b>{row.sender}</b>
               {index === 0 ? <span>وصف المشكلة</span> : row.time && <span>{row.time}</span>}
             </div>
-            <div>{row.text}</div>
+            <div className="bubble-text" dir="rtl">{row.text}</div>
           </div>
         )
       })}

@@ -663,7 +663,7 @@ export default function TechnicianPage() {
                           <tr key={ticket.id} onClick={() => openTicket(ticket)} style={{ cursor: 'pointer' }}>
                             <td><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
                             <td className="tech-queue-problem-cell">
-                              <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                              <p className="tech-queue-problem" dir="rtl">{ticket.title}</p>
                             </td>
                             <td><PriorityBadge priority={ticket.priority} /></td>
                           </tr>
@@ -914,7 +914,7 @@ function TicketTable({ loading, tickets, names, numbers, departments, onOpen, sh
               <tr key={ticket.id} className={late ? 'tech-queue-row--late' : undefined} onClick={() => onOpen(ticket)}>
                 <td className="tech-queue-no-cell"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(ticket.ticket_number)}</span></td>
                 <td className="tech-queue-problem-cell">
-                  <p className="tech-queue-problem" dir="auto">{ticket.title}</p>
+                  <p className="tech-queue-problem" dir="rtl">{ticket.title}</p>
                   {(ticket.is_outage || ticket.is_private || late || sanadReplied?.[ticket.id]) && (
                     <span className="tech-queue-tags">
                       {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}

@@ -154,6 +154,27 @@ function listLines(rows: Row[], actorId: string, names: Map<string, string>, tit
   return `${title}: ${rows.length}.\n${lines.join('\n')}${more}`
 }
 
+function assigneeName(desk: Desk, hit: Row) {
+  if (!hit.assigned_technician) return ''
+  return desk.names.get(hit.assigned_technician) || 'فني آخر'
+}
+
+function notYourTicket(desk: Desk, actor: Actor, hit: Row, action: string) {
+  const no = formatTicketNo(hit.ticket_number)
+  const name = assigneeName(desk, hit)
+  if (name && hit.assigned_technician !== actor.id) return `${no} مع ${name}. ${action} للبلاغ المسند إليك.`
+  return `${no} غير مسند إليك. ${action} للبلاغ المسند إليك.`
+}
+
+function noteBody(question: string) {
+  return question.split(/ملاحظة/).slice(1).join(' ')
+    .replace(/داخلية/g, ' ')
+    .replace(/(?:على\s*)?(?:البلاغ|بلاغ)\s*#?\s*\d{3,6}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:،.-]+|[\s:،.-]+$/g, '')
+    .trim()
+}
+
 function leaksSecret(text: string) {
   if (/سياسة|شروط|إعداد|اعداد/.test(text)) return false
   if (/أنشئ|انشئ|أضف مستخدم|اضف مستخدم|حساب جديد|سوّ?ب\s*يوزر/.test(text)) return false
@@ -679,6 +700,14 @@ function employeeDesk(desk: Desk, actor: Actor, question: string): DeskReply | n
 }
 
 function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = ''): DeskReply | null {
+  if (/(?:من|مين)\s*(?:يعمل|يشتغل|مسؤول|معه)|يعمل على هذا|من على هذا البلاغ/.test(question)) {
+    const hit = namedTicket(desk, actor, question, ticketId, 'current')
+    if (!hit) return say('اكتب رقم البلاغ، أو افتحه، لأقول من يعمل عليه.', { kind: 'stats' })
+    const no = formatTicketNo(hit.ticket_number)
+    if (!hit.assigned_technician) return say(`${no} غير مسند. ما فيه فني يعمل عليه بعد.`, { kind: 'stats' })
+    const mine = hit.assigned_technician === actor.id ? '، وهو مسند إليك' : ''
+    return say(`${no} مع ${assigneeName(desk, hit)}${mine}، وحالته «${statusLabel(hit.status)}».`, { kind: 'stats' })
+  }
   if (/تعطل القسم|عطل جماعي/.test(question)) {
     const rows = desk.rows.filter((row) => row.is_outage && isActive(row.status))
     return say(listLines(rows, actor.id, desk.names, 'تعطل الأقسام المفتوح'), { kind: 'stats' })
@@ -696,6 +725,11 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
   }
   if (/أستلم أولا|استلم اولا|أبدأ بأي|ابدأ بأي|أول بلاغ|اول بلاغ|من أين أبدأ|من اين ابدأ/.test(question)) {
     const next = desk.rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician).sort((a, b) => Number(delayed(b)) - Number(delayed(a)) || Number(b.priority === 'عاجل') - Number(a.priority === 'عاجل'))
+    if (!next.length) {
+      const processing = desk.rows.filter((row) => row.status === 'قيد المعالجة').length
+      const mine = mineTickets(desk, actor).length
+      return say(`ما فيه بلاغ بانتظار الاستلام. قيد المعالجة الآن ${processing}، والمسند إليك ${mine}. افتح «بلاغاتي» أو قائمة البلاغات.`, { kind: 'stats' })
+    }
     return say(listLines(next, actor.id, desk.names, 'ابدأ بهذه البلاغات'), { kind: 'stats' })
   }
   if (/مكرر/.test(question)) {
@@ -713,6 +747,9 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
     const numbered = /(\d{3,})/.test(question)
     let hit = namedTicket(desk, actor, question, ticketId, 'queue')
     const open = queueTickets(desk)
+    if (hit && hit.assigned_technician && hit.assigned_technician !== actor.id && (numbered || hit.id === ticketId)) {
+      return say(`${formatTicketNo(hit.ticket_number)} مع ${assigneeName(desk, hit)}. الاستلام يكون لبلاغ مفتوح غير مسند.`, { kind: 'stats' })
+    }
     if (hit && (hit.assigned_technician || hit.status !== 'مفتوحة') && !numbered) {
       if (hit.assigned_technician === actor.id && !open.length) return say(`${formatTicketNo(hit.ticket_number)} مسند لك بالفعل، وحالته «${hit.status}».`, { kind: 'stats' })
       hit = open.length === 1 ? open[0] : null
@@ -721,7 +758,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!open.length) return say('ما فيه بلاغ مفتوح بانتظار الاستلام.', { kind: 'stats' })
       return say('اختر البلاغ الذي تستلمه.', { choices: [...ticketChoices(open), CANCEL], draft: { intent: 'claim', step: 'ticket' } })
     }
-    if (hit.assigned_technician) return say(`${formatTicketNo(hit.ticket_number)} مع فني بالفعل.`, { kind: 'stats' })
+    if (hit.assigned_technician) return say(`${formatTicketNo(hit.ticket_number)} مع ${assigneeName(desk, hit) || 'فني'}.`, { kind: 'stats' })
     if (hit.status !== 'مفتوحة') return say('يُستلم البلاغ وهو مفتوح فقط.', { kind: 'stats' })
     return say(`استلام ${formatTicketNo(hit.ticket_number)}: ${problemOf(hit).slice(0, 48)}.`, {
       choices: [CANCEL],
@@ -735,7 +772,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ عندك يمكن إرجاعه إلى المعالجة.', { kind: 'stats' })
       return say('اختر البلاغ الذي يرجع إلى قيد المعالجة.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'resume', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('الرجوع للمعالجة للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الرجوع للمعالجة'), { kind: 'stats' })
     if (hit.status !== 'بانتظار الموظف' && hit.status !== 'منجزة') return say(`البلاغ ${formatTicketNo(hit.ticket_number)} حالته «${hit.status}». الرجوع للمعالجة يكون وهو بانتظار الموظف أو منجز.`, { kind: 'stats' })
     return say(`إرجاع ${formatTicketNo(hit.ticket_number)} إلى قيد المعالجة.`, {
       choices: [CANCEL],
@@ -749,7 +786,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ قيد المعالجة عندك لتطلب فيه معلومة.', { kind: 'stats' })
       return say('اختر البلاغ، ثم اكتب المعلومة المطلوبة.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'info', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('طلب المعلومة للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'طلب المعلومة'), { kind: 'stats' })
     if (hit.status !== 'قيد المعالجة') return say(`البلاغ ${formatTicketNo(hit.ticket_number)} حالته «${hit.status}». الطلب يكون وهو قيد المعالجة.`, { kind: 'stats' })
     return say(`اكتب المعلومة المطلوبة على ${formatTicketNo(hit.ticket_number)}. تظهر للموظف.`, { choices: [CANCEL], draft: { intent: 'info', step: 'body', ticketId: hit.id } })
   }
@@ -760,7 +797,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ مسند لك لإرجاعه.', { kind: 'stats' })
       return say('اختر البلاغ الذي يرجع لقائمة الانتظار.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'queue', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('الإرجاع للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الإرجاع'), { kind: 'stats' })
     return say(`إرجاع ${formatTicketNo(hit.ticket_number)} إلى قائمة الانتظار.`, {
       choices: [CANCEL],
       confirm: { action: 'status', label: 'أرجع للطابور', payload: { ticketId: hit.id, status: 'مفتوحة' } }
@@ -773,7 +810,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ مسند لك لتغيير أهميته.', { kind: 'stats' })
       return say('اختر البلاغ، ثم أهميته.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'priority', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('تغيير الأهمية للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'تغيير الأهمية'), { kind: 'stats' })
     const wantsNormal = /عادي/.test(question) && !/عاجل/.test(question)
     const wantsUrgent = /عاجل/.test(question) && !/عادي/.test(question)
     if (wantsNormal) {
@@ -798,7 +835,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ مسند لك لتغيير نوع العطل.', { kind: 'stats' })
       return say('اختر البلاغ، ثم نوع العطل.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'fault', step: 'ticket', ...(namedFault ? { fault: namedFault } : {}) } })
     }
-    if (hit.assigned_technician !== actor.id) return say('تغيير نوع العطل للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'تغيير نوع العطل'), { kind: 'stats' })
     if (namedFault) {
       return say(`نوع عطل ${formatTicketNo(hit.ticket_number)} يصير «${namedFault}».`, {
         choices: [CANCEL],
@@ -817,17 +854,18 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ مسند لك للرد عليه.', { kind: 'stats' })
       return say('اختر البلاغ، ثم اكتب الرد.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'reply', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('الرد للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الرد'), { kind: 'stats' })
     return say(`اكتب الرد على ${formatTicketNo(hit.ticket_number)}. يُحفظ كردك ويراه الموظف.`, { choices: [CANCEL], draft: { intent: 'reply', step: 'body', ticketId: hit.id } })
   }
   if (/ملاحظة/.test(question)) {
-    const body = question.split(/ملاحظة/).slice(1).join(' ').replace(/^[\s:]+|داخلية/g, ' ').trim()
+    const body = noteBody(question)
     const hit = namedTicket(desk, actor, question, ticketId, 'mine')
     if (!hit) {
       const mine = desk.rows.filter((row) => row.assigned_technician === actor.id && isActive(row.status))
       if (!mine.length) return say('ما فيه بلاغ مسند لك لتكتب عليه ملاحظة.', { kind: 'stats' })
       return say('اختر البلاغ، ثم اكتب الملاحظة. يراها الفني والمدير فقط.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'note', step: 'ticket' } })
     }
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الملاحظة'), { kind: 'stats' })
     if (body.length < 2) return say(`اكتب الملاحظة الداخلية على ${formatTicketNo(hit.ticket_number)}.`, { choices: [CANCEL], draft: { intent: 'note', step: 'body', ticketId: hit.id } })
     return say(`تُحفظ ملاحظة داخلية على ${formatTicketNo(hit.ticket_number)} ولا يراها الموظف.`, {
       choices: [CANCEL],
@@ -856,7 +894,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
       if (!mine.length) return say('ما فيه بلاغ مسند لك لإنجازه.', { kind: 'stats' })
       return say('اختر البلاغ الذي تريد إنجازه.', { choices: [...ticketChoices(mine), CANCEL], draft: { intent: 'close', step: 'ticket' } })
     }
-    if (hit.assigned_technician !== actor.id) return say('الإنجاز للبلاغ المسند إليك.', { kind: 'stats' })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الإنجاز'), { kind: 'stats' })
     return closeOffer(hit)
   }
   return null
@@ -946,7 +984,11 @@ function openStatusReport(desk: Desk, actor: Actor, mode: 'open' | 'active'): De
   const rows = mode === 'open'
     ? desk.rows.filter((row) => row.status === 'مفتوحة')
     : desk.rows.filter((row) => isActive(row.status))
-  const title = mode === 'open' ? 'البلاغات المفتوحة' : 'البلاغات غير المنتهية'
+  if (mode === 'open' && !rows.length) {
+    const active = desk.rows.filter((row) => isActive(row.status)).length
+    return say(`لا توجد بلاغات بحالة «مفتوحة» فقط، أي ما زالت بانتظار الاستلام. غير المنتهية الآن ${active}، ومنها ما هو قيد المعالجة.`, { kind: 'stats' })
+  }
+  const title = mode === 'open' ? 'البلاغات بحالة «مفتوحة» فقط' : 'البلاغات غير المنتهية'
   return say(listLines(rows, actor.id, desk.names, title), { kind: 'stats' })
 }
 
@@ -1003,7 +1045,7 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
       draft: canApprove && pending.length ? { intent: 'approve', step: 'pick' } : null
     })
   }
-  if (/بيانات ناقصة|حسابات ناقصة|بدون قسم|بدون رقم|لم تُغيّر كلمة|لم تغير كلمة/.test(question)) {
+  if (/بيانات(?:ها)?\s*ناقصة|حسابات\s*ناقصة|بدون قسم|بدون رقم|لم تُغيّر كلمة|لم تغير كلمة/.test(question)) {
     if (!canManage(actor, 'users') && !canManage(actor, 'approvals')) return say('بيانات الحسابات من صلاحية المستخدمين أو الاعتمادات.')
     const incomplete = desk.people.filter((person) => !person.department || !person.employee_number || person.must_change_password)
     return say(incomplete.length ? `بيانات ناقصة أو لم تُغيَّر كلمة المرور: ${incomplete.length}.\n${accountNames(incomplete)}` : 'لا توجد حسابات بياناتها ناقصة.', { kind: 'stats' })
@@ -1253,7 +1295,7 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
   if (draft.intent === 'close' && draft.step === 'ticket') {
     const hit = namedTicket(desk, actor, text, choice || input.ticketId || '', 'mine')
     if (!hit) return say('اختر البلاغ من القائمة، أو اكتب رقمه.', { choices: [...ticketChoices(mineTickets(desk, actor)), CANCEL], draft })
-    if (hit.assigned_technician !== actor.id) return say('الإنجاز للبلاغ المسند إليك.', { draft: null })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الإنجاز'), { draft: null })
     return closeOffer(hit)
   }
   if (draft.intent === 'claim' && draft.step === 'ticket') {
@@ -1346,7 +1388,7 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
   if (draft.intent === 'reply' && draft.step === 'ticket') {
     const hit = namedTicket(desk, actor, text, choice || input.ticketId || '', 'mine')
     if (!hit) return say('اختر البلاغ من القائمة، أو اكتب رقمه.', { choices: [...ticketChoices(mineTickets(desk, actor)), CANCEL], draft })
-    if (hit.assigned_technician !== actor.id) return say('الرد للبلاغ المسند إليك.', { draft: null })
+    if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'الرد'), { draft: null })
     return say(`اكتب الرد على ${formatTicketNo(hit.ticket_number)}. يُحفظ كردك ويراه الموظف.`, { choices: [CANCEL], draft: { intent: 'reply', step: 'body', ticketId: hit.id } })
   }
   if (draft.intent === 'reply' && draft.step === 'body') {
@@ -1501,7 +1543,7 @@ async function assertTicketAccess(actor: Actor, desk: Desk, ticketId: string, mo
     if (hit.assigned_technician || hit.status !== 'مفتوحة') return say('هذا البلاغ لا يُستلم الآن.')
     return null
   }
-  if (hit.assigned_technician !== actor.id) return say('هذا الإجراء للبلاغ المسند إليك. الفني لا يغيّر بلاغ فني آخر.')
+  if (hit.assigned_technician !== actor.id) return say(notYourTicket(desk, actor, hit, 'هذا الإجراء'))
   return null
 }
 
