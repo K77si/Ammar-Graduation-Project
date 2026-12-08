@@ -96,6 +96,14 @@ export async function readUserSheet(buffer: Buffer, defaultPassword = '') {
   return { rows }
 }
 
+export type KnownAccount = {
+  id: string
+  fullName: string
+  email: string
+  username: string
+  employeeNumber: string
+}
+
 export function reviewImportRows(
   rows: ImportRow[],
   options: {
@@ -104,12 +112,13 @@ export function reviewImportRows(
     takenEmails: Set<string>
     takenUsernames: Set<string>
     takenNumbers: Set<string>
+    accounts?: KnownAccount[]
   }
 ) {
   const known = new Set(options.knownDepartments.map((item) => departmentLabel(item)))
   return rows.map((row) => {
     if (row.error) return row
-    const next = { ...row }
+    const next = { ...row, existing: false, existingName: '' }
     if (next.role === 'admin') {
       next.error = 'مدير النظام يُضاف يدوياً بعد تحقق المالك.'
       return next
@@ -129,6 +138,20 @@ export function reviewImportRows(
       next.error = weak
       return next
     }
+    const accounts = options.accounts
+    if (accounts) {
+      const matches = accounts.filter((account) => sameAccount(next, account))
+      const ids = new Set(matches.map((account) => account.id))
+      if (ids.size > 1) {
+        next.error = 'البيانات تطابق أكثر من حساب.'
+        return next
+      }
+      if (ids.size === 1) {
+        next.existing = true
+        next.existingName = matches[0].fullName || next.fullName
+      }
+      return next
+    }
     if (options.takenEmails.has(next.email) || options.takenUsernames.has(next.username)) {
       next.error = 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.'
       return next
@@ -138,6 +161,17 @@ export function reviewImportRows(
     }
     return next
   })
+}
+
+function sameAccount(row: ImportRow, account: KnownAccount) {
+  const email = account.email.trim().toLowerCase()
+  const username = account.username.trim().toLowerCase()
+  const number = account.employeeNumber.trim()
+  return Boolean(
+    (row.email && email === row.email) ||
+    (row.username && username === row.username) ||
+    (row.employeeNumber && number === row.employeeNumber)
+  )
 }
 
 function mapHeader(row: ExcelJS.Row) {

@@ -7,6 +7,21 @@ import type { ImportRow } from '@/lib/user-import-types'
 
 type AuthFetch = (url: string, method: string, body: string) => Promise<Response>
 
+function existingLabel(rows: ImportRow[]) {
+  const names = rows.map((row) => row.existingName || row.fullName).filter(Boolean)
+  const shown = names.slice(0, 8).join('، ')
+  const rest = names.length - 8
+  return rest > 0 ? `${shown}، وغيرها ${rest}.` : `${shown}.`
+}
+
+function rowStatus(row: ImportRow, readd: boolean | null) {
+  if (row.error) return row.error
+  if (row.existing && readd === true) return 'سيُحدَّث'
+  if (row.existing && readd === false) return 'لن يُضاف'
+  if (row.existing) return 'مضاف مسبقاً'
+  return 'جاهز'
+}
+
 const fieldStyle = {
   width: '100%',
   background: 'var(--field)',
@@ -34,14 +49,17 @@ export function ImportUsersModal({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [failures, setFailures] = useState<Array<{ line: number; fullName: string; error: string }>>([])
+  const [readd, setReadd] = useState<boolean | null>(null)
   const fileRef = useRef<File | null>(null)
 
-  const ready = rows.filter((row) => !row.error)
+  const existing = rows.filter((row) => row.existing && !row.error)
+  const ready = rows.filter((row) => !row.error && (!row.existing || readd === true))
 
   const readFile = async (file: File, password = defaultPassword) => {
     setError('')
     setFailures([])
     setRows([])
+    setReadd(null)
     const lower = file.name.toLowerCase()
     if (!lower.endsWith('.xlsx') && !lower.endsWith('.xlsm')) {
       setError('ارفع ملف إكسل بصيغة xlsx.')
@@ -79,6 +97,7 @@ export function ImportUsersModal({
     setFailures([])
     const failed: Array<{ line: number; fullName: string; error: string }> = []
     let created = 0
+    let updated = 0
     let waiting = false
     for (let index = 0; index < ready.length; index += 15) {
       const slice = ready.slice(index, index + 15)
@@ -93,7 +112,8 @@ export function ImportUsersModal({
           employeeNumber: row.employeeNumber,
           department: row.department,
           role: row.role,
-          password: row.password
+          password: row.password,
+          updateExisting: row.existing === true
         }))
       }))
       const result = await response.json().catch(() => ({ error: 'تعذر حفظ الدفعة.' }))
@@ -102,6 +122,7 @@ export function ImportUsersModal({
         break
       }
       created += Number(result.created || 0)
+      updated += Number(result.updated || 0)
       waiting = waiting || result.waiting === true
       const batch = Array.isArray(result.results) ? result.results : []
       batch.filter((item: { ok?: boolean }) => !item.ok).forEach((item: { line?: number; fullName?: string; error?: string }) => {
@@ -110,9 +131,16 @@ export function ImportUsersModal({
     }
     setBusy('')
     setFailures(failed)
-    if (created > 0) onDone(`تم إنشاء ${created} حساباً.${waiting ? ' بعض الحسابات بانتظار الاعتماد.' : ''}${failed.length ? ` تعذر ${failed.length}.` : ''}`, failed.length ? 'error' : 'ok')
-    if (created > 0 && failed.length === 0) onClose()
-    else if (!created) setError('لم يُنشأ أي حساب. راجع الأخطاء في الجدول.')
+    const saved = created + updated
+    const summary = [
+      created ? `تم إنشاء ${created} حساباً` : '',
+      updated ? `تم تحديث ${updated} حساباً` : '',
+      waiting ? 'بعض الحسابات بانتظار الاعتماد' : '',
+      failed.length ? `تعذر ${failed.length}` : ''
+    ].filter(Boolean).join('. ')
+    if (saved > 0) onDone(`${summary}.`, failed.length ? 'error' : 'ok')
+    if (saved > 0 && failed.length === 0) onClose()
+    else if (!saved) setError('لم يُنشأ أي حساب. راجع الأخطاء في الجدول.')
     else setRows((current) => current.filter((row) => failed.some((item) => item.line === row.line)))
   }
 
@@ -135,6 +163,18 @@ export function ImportUsersModal({
         <input id="import-file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readFile(file) }} style={{ ...fieldStyle, marginBottom: '12px' }} />
         {fileName && <small style={{ display: 'block', marginBottom: '10px', color: '#64748b' }}>{fileName}</small>}
         {error && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '10px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px', textAlign: 'center' }}>{error}</div>}
+        {!!existing.length && (
+          <div style={{ background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(217, 119, 6, 0.35)', borderRadius: '12px', padding: '12px 14px', marginBottom: '12px' }}>
+            <p style={{ margin: '0 0 8px', fontWeight: 800, lineHeight: 1.7 }}>ترا هذه الحسابات مضافة مسبقاً. تبي تضيفها مرة أخرى؟</p>
+            <p style={{ margin: '0 0 10px', fontSize: '13px', lineHeight: 1.7 }}>{existingLabel(existing)}</p>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button type="button" onClick={() => setReadd(true)} style={{ background: readd === true ? '#8b5cf6' : 'transparent', color: readd === true ? '#fff' : 'var(--text)', border: '1px solid #8b5cf6', borderRadius: '8px', padding: '8px 14px', fontWeight: 800, cursor: 'pointer' }}>نعم</button>
+              <button type="button" onClick={() => setReadd(false)} style={{ background: readd === false ? '#0f172a' : 'transparent', color: readd === false ? '#fff' : 'var(--text)', border: '1px solid var(--border)', borderRadius: '8px', padding: '8px 14px', fontWeight: 800, cursor: 'pointer' }}>لا</button>
+            </div>
+            {readd === true && <p style={{ margin: '8px 0 0', fontSize: '12px' }}>سيتم تحديث هذه الحسابات من الملف.</p>}
+            {readd === false && <p style={{ margin: '8px 0 0', fontSize: '12px' }}>لن تُضاف هذه الحسابات مرة أخرى.</p>}
+          </div>
+        )}
         {!!rows.length && (
           <div style={{ overflow: 'auto', border: '1px solid var(--border)', borderRadius: '12px', marginBottom: '12px' }}>
             <table className="import-preview" style={{ borderCollapse: 'collapse', fontSize: '12px', lineHeight: 1.3 }}>
@@ -154,7 +194,7 @@ export function ImportUsersModal({
                     <td className="latin">{row.employeeNumber || '—'}</td>
                     <td>{row.department || '—'}</td>
                     <td>{row.role ? roleLabel(row.role) : '—'}</td>
-                    <td style={{ color: row.error ? '#ef4444' : '#059669' }}>{row.error || 'جاهز'}</td>
+                    <td style={{ color: row.error ? '#ef4444' : row.existing ? '#b45309' : '#059669' }}>{rowStatus(row, readd)}</td>
                   </tr>
                 ))}
               </tbody>

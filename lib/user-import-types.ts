@@ -8,4 +8,6 @@ export type ImportRow = {
   role: string
   password: string
   error: string
+  existing?: boolean
+  existingName?: string
 }

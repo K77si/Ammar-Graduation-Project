@@ -1,5 +1,5 @@
 import { savedDepartments } from '@/lib/display'
-import { createManagedUser } from '@/lib/create-account'
+import { createManagedUser, updateManagedUser } from '@/lib/create-account'
 import { readUserSheet, reviewImportRows } from '@/lib/user-import'
 import type { ImportRow } from '@/lib/user-import-types'
 import { canManage, getActor, serviceClient } from '@/lib/server-auth'
@@ -17,6 +17,7 @@ type IncomingUser = {
   department?: string
   role?: string
   password?: string
+  updateExisting?: boolean
 }
 
 export async function POST(request: Request) {
@@ -57,14 +58,21 @@ async function previewSheet(fileBase64: string, defaultPassword: string) {
   const admin = serviceClient()
   const [{ data: settings }, { data: people }] = await Promise.all([
     admin.from('system_settings').select('strict_auth, departments').eq('id', 'main_settings').maybeSingle(),
-    admin.from('profiles').select('email, username, employee_number')
+    admin.from('profiles').select('id, full_name, email, username, employee_number')
   ])
   const rows = reviewImportRows(parsed.rows, {
     knownDepartments: savedDepartments(settings?.departments),
     strict: settings?.strict_auth === true,
-    takenEmails: new Set((people || []).map((person) => String(person.email || '').trim().toLowerCase()).filter(Boolean)),
-    takenUsernames: new Set((people || []).map((person) => String(person.username || '').trim().toLowerCase()).filter(Boolean)),
-    takenNumbers: new Set((people || []).map((person) => String(person.employee_number || '').trim()).filter(Boolean))
+    takenEmails: new Set(),
+    takenUsernames: new Set(),
+    takenNumbers: new Set(),
+    accounts: (people || []).map((person) => ({
+      id: String(person.id || ''),
+      fullName: String(person.full_name || '').trim(),
+      email: String(person.email || '').trim().toLowerCase(),
+      username: String(person.username || '').trim().toLowerCase(),
+      employeeNumber: String(person.employee_number || '').trim()
+    })).filter((person) => person.id)
   })
   const ready = rows.filter((row) => !row.error).length
   return Response.json({
@@ -86,7 +94,7 @@ async function createBatch(actor: NonNullable<Awaited<ReturnType<typeof getActor
       results.push({ line: user.line || 0, fullName, ok: false, error: 'مدير النظام يُضاف يدوياً بعد تحقق المالك.' })
       continue
     }
-    const created = await createManagedUser(actor, {
+    const input = {
       fullName,
       email: user.email,
       username: user.username,
@@ -95,14 +103,16 @@ async function createBatch(actor: NonNullable<Awaited<ReturnType<typeof getActor
       role: user.role,
       password: user.password,
       auditDetail: 'استيراد إكسل'
-    })
+    }
+    const created = user.updateExisting ? await updateManagedUser(actor, input) : await createManagedUser(actor, input)
     if (!created.ok) {
       results.push({ line: user.line || 0, fullName, ok: false, error: created.error })
       continue
     }
     results.push({ line: user.line || 0, fullName, ok: true, approved: created.approved })
   }
-  const createdCount = results.filter((item) => item.ok).length
+  const createdCount = results.filter((item) => item.ok && !users.find((user) => (user.line || 0) === item.line && user.updateExisting)).length
+  const updatedCount = results.filter((item) => item.ok && users.some((user) => (user.line || 0) === item.line && user.updateExisting)).length
   const waiting = results.some((item) => item.ok && item.approved === false)
-  return Response.json({ results, created: createdCount, failed: results.length - createdCount, waiting })
+  return Response.json({ results, created: createdCount, updated: updatedCount, failed: results.length - createdCount - updatedCount, waiting })
 }

@@ -110,3 +110,75 @@ export async function createManagedUser(actor: Actor, body: CreateAccountInput) 
   )
   return { ok: true as const, id: created.data.user.id, employeeNumber, approved, auditWarning }
 }
+
+export async function updateManagedUser(actor: Actor, body: CreateAccountInput) {
+  const fullName = body.fullName?.trim() || ''
+  const email = body.email?.trim().toLowerCase() || ''
+  const username = body.username?.trim().toLowerCase() || ''
+  const employeeNumber = normalizeDigits(body.employeeNumber || '').replace(/\D/g, '')
+  const requestedDepartment = body.department?.trim() || ''
+  const role = (body.role === 'manager' ? 'technician' : body.role) || 'user'
+  const password = body.password || ''
+  const departmentResult = storedDepartment(role, requestedDepartment)
+  if ('error' in departmentResult) return { ok: false as const, status: 400, error: departmentResult.error }
+  const department = departmentResult.department
+  if (!fullName || !email || !username || !department || !password || !employeeNumber) {
+    return { ok: false as const, status: 400, error: 'أكمل جميع البيانات المطلوبة.' }
+  }
+  const numberError = employeeNumberError(employeeNumber)
+  if (numberError) return { ok: false as const, status: 400, error: numberError }
+  if (role === 'admin' || !ROLES.has(role)) return { ok: false as const, status: 400, error: 'هذا الدور لا يُستبدل من ملف الإكسل.' }
+
+  const admin = serviceClient()
+  const [{ data: byEmail }, { data: byUsername }, { data: byNumber }, { data: settings }] = await Promise.all([
+    admin.from('profiles').select('id, full_name, email, username, employee_number, role, is_owner').ilike('email', email).limit(5),
+    admin.from('profiles').select('id, full_name, email, username, employee_number, role, is_owner').ilike('username', username).limit(5),
+    admin.from('profiles').select('id, full_name, email, username, employee_number, role, is_owner').eq('employee_number', employeeNumber).limit(5),
+    admin.from('system_settings').select('strict_auth, force_password_change, departments').eq('id', 'main_settings').maybeSingle()
+  ])
+  const seen = new Map<string, { id: string; email: string | null; role: string | null; is_owner: boolean | null }>()
+  for (const person of [...(byEmail || []), ...(byUsername || []), ...(byNumber || [])]) {
+    if (person.id) seen.set(person.id, person)
+  }
+  if (seen.size === 0) return { ok: false as const, status: 400, error: 'ما لقينا الحساب المضاف مسبقاً.' }
+  if (seen.size > 1) return { ok: false as const, status: 400, error: 'البيانات تطابق أكثر من حساب.' }
+  const person = [...seen.values()][0]
+  if (person.is_owner || person.role === 'admin') {
+    return { ok: false as const, status: 400, error: 'حساب مدير النظام لا يُستبدل من ملف الإكسل.' }
+  }
+  const weakPassword = passwordError(password, settings?.strict_auth === true)
+  if (weakPassword) return { ok: false as const, status: 400, error: weakPassword }
+  const knownDepartments = savedDepartments(settings?.departments)
+  if (!knownDepartments.includes(departmentLabel(department)) && department !== TECH_DEPARTMENT) {
+    return { ok: false as const, status: 400, error: 'القسم غير موجود في إعدادات الأقسام.' }
+  }
+  const [{ data: emailOwner }, { data: usernameOwner }, { data: numberOwner }] = await Promise.all([
+    admin.from('profiles').select('id').ilike('email', email).neq('id', person.id).maybeSingle(),
+    admin.from('profiles').select('id').ilike('username', username).neq('id', person.id).maybeSingle(),
+    admin.from('profiles').select('id').eq('employee_number', employeeNumber).neq('id', person.id).maybeSingle()
+  ])
+  if (emailOwner || usernameOwner) return { ok: false as const, status: 400, error: 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.' }
+  if (numberOwner) return { ok: false as const, status: 400, error: 'رقم الموظف مستخدم لحساب آخر.' }
+
+  const authUpdated = await admin.auth.admin.updateUserById(person.id, {
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName }
+  })
+  if (authUpdated.error) return { ok: false as const, status: 400, error: 'تعذر تحديث حساب الدخول.' }
+  const saved = await admin.from('profiles').update({
+    full_name: fullName,
+    email,
+    username,
+    department,
+    role,
+    employee_number: employeeNumber,
+    must_change_password: settings?.force_password_change !== false,
+    password: null,
+    temp_password: null
+  }).eq('id', person.id)
+  if (saved.error) return { ok: false as const, status: 400, error: 'تعذر تحديث ملف المستخدم.' }
+  const auditWarning = await writeAudit(actor.id, 'تحديث حساب', fullName, body.auditDetail || role, { source: 'يدوي', targetId: person.id })
+  return { ok: true as const, id: person.id, employeeNumber, approved: true, updated: true, auditWarning }
+}
