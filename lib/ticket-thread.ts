@@ -30,6 +30,14 @@ function toMessage(row: { sender?: string; sender_name?: string; message?: strin
   }
 }
 
+export function visibleProblem(problem: string | null | undefined) {
+  const text = String(problem || '').replace(/\s+/g, ' ').trim()
+  if (!text) return 'بلا وصف'
+  const words = text.split(' ')
+  if (words.length === 1 && [...text].length >= 16) return 'نص المشكلة غير مقروء'
+  return text
+}
+
 export function readTicketMeta(title: string | null | undefined): TicketMeta {
   const source = title || ''
   const index = source.indexOf('---THREAD---')

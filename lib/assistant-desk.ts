@@ -6,7 +6,7 @@ import { writeAudit } from '@/lib/audit'
 import { logSanadReply, tagRecentTicketEvents } from '@/lib/sanad-log'
 import { FAULT_TYPES, acceptsNewTicket, isActive } from '@/lib/workflow'
 import { similarity, normalizeArabic } from '@/lib/similar'
-import { readTicketMeta } from '@/lib/ticket-thread'
+import { readTicketMeta, visibleProblem } from '@/lib/ticket-thread'
 import {
   TECH_DEPARTMENT,
   departmentLabel,
@@ -98,6 +98,8 @@ export type Desk = {
   departments: string[]
   accountCounts?: AccountCounts | null
   templates: string[]
+  rateable: Row[]
+  solved: Row[]
   settings: { ai_enabled: boolean; email_alerts: boolean; strict_auth: boolean; force_password_change: boolean }
 }
 
@@ -133,11 +135,11 @@ function riyadhStart(daysAgo = 0) {
 }
 
 function problemOf(row: Row) {
-  return readTicketMeta(row.title).problem.replace(/\s+/g, ' ').trim()
+  return visibleProblem(readTicketMeta(row.title).problem)
 }
 
 function lineOf(row: Row, actorId: string, names: Map<string, string>) {
-  const who = !row.assigned_technician ? 'غير مسند' : row.assigned_technician === actorId ? 'مسند لك' : (names.get(row.assigned_technician) || 'مسند لفني')
+  const who = !row.assigned_technician ? 'غير مسند' : row.assigned_technician === actorId ? 'مسند لك' : `الفني: ${names.get(row.assigned_technician) || 'فني'}`
   const tag = row.priority === 'عاجل' ? 'عاجل' : ''
   const no = formatTicketNo(row.ticket_number)
   const status = statusLabel(row.status)
@@ -276,8 +278,9 @@ function suggestAssign(desk: Desk, hit: Row): DeskReply {
 }
 
 function delayed(row: Row) {
-  if (row.status !== 'مفتوحة' || row.assigned_technician) return false
-  return Date.now() - new Date(row.created_at).getTime() > 24 * 60 * 60 * 1000
+  if (Date.now() - new Date(row.created_at).getTime() <= 24 * 60 * 60 * 1000) return false
+  if (row.status === 'قيد المعالجة') return true
+  return row.status === 'مفتوحة' && !row.assigned_technician
 }
 
 function asUser(request: Request) {
@@ -317,14 +320,20 @@ async function loadDesk(actor: Actor): Promise<Desk> {
       : directory
         ? db.from('profiles').select('id, full_name, email, username, department, role, is_approved, employee_number, must_change_password, availability, is_owner').order('full_name').limit(500)
         : db.from('profiles').select('id, full_name, role, department, availability, is_owner').in('role', ['technician', 'manager']).limit(80)
-  const [recentRes, openRes, outageRes, peopleRes, templateRes] = await Promise.all([
+  const [recentRes, openRes, outageRes, peopleRes, templateRes, rateableRes, solvedRes] = await Promise.all([
     scoped().gte('created_at', prevStart).order('created_at', { ascending: false }).limit(250),
     scoped().in('status', ['مفتوحة', 'قيد المعالجة', 'بانتظار الموظف']).order('created_at', { ascending: false }).limit(200),
     role === 'department_head'
       ? db.from('tickets').select(COLUMNS).eq('is_outage', true).eq('affected_department', department).eq('is_private', false).order('created_at', { ascending: false }).limit(40)
       : Promise.resolve({ data: [] }),
     peopleQuery,
-    db.from('reply_templates').select('body').order('sort_order', { ascending: true }).limit(12)
+    db.from('reply_templates').select('body').order('sort_order', { ascending: true }).limit(12),
+    role === 'user'
+      ? scoped().in('status', ['منجزة', 'مغلقة']).is('rating', null).order('created_at', { ascending: false }).limit(20)
+      : Promise.resolve({ data: [] }),
+    role === 'admin'
+      ? db.from('tickets').select(COLUMNS).in('status', ['منجزة', 'مغلقة']).not('resolution', 'is', null).order('resolved_at', { ascending: false, nullsFirst: false }).limit(30)
+      : Promise.resolve({ data: [] })
   ])
   const merged = new Map<string, Row>()
   for (const row of [...(recentRes.data || []), ...(openRes.data || []), ...(outageRes.data || [])] as Row[]) {
@@ -350,6 +359,8 @@ async function loadDesk(actor: Actor): Promise<Desk> {
     names,
     departments,
     templates: (templateRes.data || []).map((item) => String(item.body || '')).filter(Boolean),
+    rateable: ((rateableRes.data || []) as Row[]).filter((row) => ticketInScope(role, actor.id, department, memberIds, row)),
+    solved: ((solvedRes.data || []) as Row[]).filter((row) => (row.resolution || '').trim().length >= 3),
     settings: {
       ai_enabled: settings?.ai_enabled !== false,
       email_alerts: settings?.email_alerts !== false,
@@ -492,6 +503,7 @@ function rowsForQuestion(desk: Desk, actor: Actor, question: string) {
   if ((asksActive || asksUrgent) && !/مغلق|منجز|ملغ|الكل|السابق/.test(question)) rows = rows.filter((row) => isActive(row.status))
   if (/بانتظار/.test(question)) rows = rows.filter((row) => row.status === 'بانتظار الموظف')
   if (/متأخر/.test(question)) rows = rows.filter(delayed)
+  if (/قيد المعالجة/.test(question)) rows = rows.filter((row) => row.status === 'قيد المعالجة')
   return rows
 }
 
@@ -564,9 +576,15 @@ function accountCatalogReply(desk: Desk, actor: Actor, question: string): DeskRe
     if (!name || name === 'غير محدد') return say('لا يوجد قسم مرتبط بحسابك.', { kind: 'stats' })
     const asked = mentionedDepartment(desk, question)
     if (asked && asked !== name) return say(`ترى حسابات قسمك فقط: ${name}.`, { kind: 'stats' })
-    const people = desk.people.filter((person) => departmentLabel(person.department) === name)
-    const lines = people.map((person) => `${person.full_name || 'مستخدم'} · ${roleLabel(person.role)}`)
-    return say(lines.length ? `حسابات قسم ${name}: ${lines.length}.\n${lines.join('\n')}` : `لا توجد حسابات مسجّلة في قسم ${name}.`, { kind: 'stats' })
+    const slice = accountSlice(question)
+    let people = desk.people.filter((person) => departmentLabel(person.department) === name)
+    if (slice === 'user') people = people.filter((person) => person.role === 'user')
+    else if (slice === 'technician') people = people.filter((person) => isTechnicianRole(person.role))
+    else if (slice === 'department_head') people = people.filter((person) => person.role === 'department_head')
+    else if (slice === 'admin') people = people.filter((person) => person.role === 'admin')
+    const title = slice === 'user' ? `موظفو قسم ${name}` : slice === 'technician' ? `فنيو قسم ${name}` : slice === 'department_head' ? `رؤساء قسم ${name}` : `حسابات قسم ${name}`
+    const lines = people.map((person) => slice === 'all' ? `${person.full_name || 'مستخدم'} · ${roleLabel(person.role)}` : (person.full_name || 'مستخدم'))
+    return say(lines.length ? `${title}: ${lines.length}.\n${lines.join('\n')}` : `${title}: لا يوجد.`, { kind: 'stats' })
   }
   if (desk.role !== 'admin' || !canManage(actor, 'users')) {
     return say('عدد الحسابات من صلاحية المستخدمين، وهو غير عدد الأقسام وغير عدد البلاغات.', { kind: 'stats' })
@@ -670,7 +688,9 @@ function answerTickets(desk: Desk, actor: Actor, question: string): DeskReply {
           : asksActive
             ? 'التذاكر الفعالة'
             : 'البلاغات'
-  const title = `${scope}${asksUrgent && !scope.includes('عاجلة') ? ' العاجلة' : ''}${/اليوم/.test(question) ? ' اليوم' : ''}`
+  const title = /قيد المعالجة/.test(question)
+    ? 'قيد المعالجة'
+    : `${scope}${asksUrgent && !scope.includes('عاجلة') ? ' العاجلة' : ''}${/اليوم/.test(question) ? ' اليوم' : ''}`
   if (isTechnicianRole(desk.role)) return replyPick(desk, actor, rows, title)
   return say(listLines(rows, actor.id, desk.names, title), { kind: 'stats' })
 }
@@ -692,7 +712,7 @@ function employeeDesk(desk: Desk, actor: Actor, question: string): DeskReply | n
     })
   }
   if (/تقييم|انحلت|تحلت/.test(question) && !/ضعيف|منخفض|سيئ/.test(question)) {
-    const done = desk.rows.filter((row) => row.user_id === actor.id && (row.status === 'منجزة' || row.status === 'مغلقة') && !row.rating)
+    const done = desk.rateable.filter((row) => row.user_id === actor.id && !row.rating)
     if (!done.length) return say('ما فيه بلاغ منجز بانتظار تقييمك.', { kind: 'stats' })
     return say('اختر البلاغ، ثم عدد النجوم، ثم اكتب سبب التقييم.', { choices: [...ticketChoices(done), CANCEL], draft: { intent: 'rate', step: 'ticket' } })
   }
@@ -700,6 +720,9 @@ function employeeDesk(desk: Desk, actor: Actor, question: string): DeskReply | n
 }
 
 function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = ''): DeskReply | null {
+  if (question.trim() === 'قيد المعالجة') {
+    return say(listLines(desk.rows.filter((row) => row.status === 'قيد المعالجة'), actor.id, desk.names, 'قيد المعالجة'), { kind: 'stats' })
+  }
   if (/(?:من|مين)\s*(?:يعمل|يشتغل|مسؤول|معه)|يعمل على هذا|من على هذا البلاغ/.test(question)) {
     const hit = namedTicket(desk, actor, question, ticketId, 'current')
     if (!hit) return say('اكتب رقم البلاغ، أو افتحه، لأقول من يعمل عليه.', { kind: 'stats' })
@@ -715,7 +738,8 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
   if (/وردية|أسلم الوردية|اسلم الوردية|تسليم الوردية/.test(question)) {
     const mine = desk.rows.filter((row) => row.assigned_technician === actor.id && isActive(row.status))
     const urgent = desk.rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician && (row.priority === 'عاجل' || row.is_outage))
-    return say(`${listLines(mine, actor.id, desk.names, 'مفتوح عندك للتسليم')}\n${listLines(urgent, actor.id, desk.names, 'عاجل لم يُستلم')}`, { kind: 'stats' })
+    const followed = desk.rows.filter((row) => isActive(row.status) && !!row.assigned_technician && row.assigned_technician !== actor.id && (row.priority === 'عاجل' || row.is_outage))
+    return say(`${listLines(mine, actor.id, desk.names, 'مفتوح عندك للتسليم')}\n${listLines(urgent, actor.id, desk.names, 'عاجل لم يُستلم')}\n${listLines(followed, actor.id, desk.names, 'عاجل يتابعه فني آخر')}`, { kind: 'stats' })
   }
   if (/بلاغاتي|المسندة لي|المسندة لك/.test(question)) {
     return replyPick(desk, actor, mineTickets(desk, actor), 'بلاغاتك الآن')
@@ -726,14 +750,16 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
   if (/أستلم أولا|استلم اولا|أبدأ بأي|ابدأ بأي|أول بلاغ|اول بلاغ|من أين أبدأ|من اين ابدأ/.test(question)) {
     const next = desk.rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician).sort((a, b) => Number(delayed(b)) - Number(delayed(a)) || Number(b.priority === 'عاجل') - Number(a.priority === 'عاجل'))
     if (!next.length) {
-      const processing = desk.rows.filter((row) => row.status === 'قيد المعالجة').length
+      const processing = desk.rows.filter((row) => row.status === 'قيد المعالجة')
       const mine = mineTickets(desk, actor).length
-      return say(`ما فيه بلاغ بانتظار الاستلام. قيد المعالجة الآن ${processing}، والمسند إليك ${mine}.`, {
+      const choices = [
+        ...(processing.length ? [{ id: 'processing', label: 'قيد المعالجة' }] : []),
+        { id: 'waiting', label: 'بانتظار الاستلام' },
+        { id: 'mine', label: 'بلاغاتي' }
+      ]
+      return say(`ما فيه بلاغ بانتظار الاستلام. قيد المعالجة الآن ${processing.length}، والمسند إليك ${mine}.`, {
         kind: 'action',
-        choices: [
-          { id: 'waiting', label: 'بانتظار الاستلام' },
-          { id: 'mine', label: 'بلاغاتي' }
-        ]
+        choices
       })
     }
     return say(listLines(next, actor.id, desk.names, 'ابدأ بهذه البلاغات'), { kind: 'stats' })
@@ -910,15 +936,15 @@ function headDesk(desk: Desk, actor: Actor, question: string): DeskReply | null 
   const mine = desk.rows.filter((row) => !row.is_private)
   if (/عطل جماعي|تعطل القسم|التعطل/.test(question)) {
     const outages = mine.filter((row) => row.is_outage && isActive(row.status))
-    const personal = mine.filter((row) => !row.is_outage && isActive(row.status))
-    return say(`${listLines(outages, actor.id, desk.names, 'تعطل القسم المفتوح')}\n${listLines(personal, actor.id, desk.names, 'بلاغات الموظفين الفردية')}`, { kind: 'stats' })
+    if (!outages.length) return say('لا يوجد تعطل قسم مفتوح.', { kind: 'stats' })
+    return say(listLines(outages, actor.id, desk.names, 'تعطل القسم المفتوح'), { kind: 'stats' })
   }
   if (/موظفي|موظفين قسم/.test(question)) {
     const open = mine.filter((row) => isActive(row.status) && !row.is_outage)
-    const grouped = new Map<string, number>()
-    open.forEach((row) => grouped.set(row.user_id || '', (grouped.get(row.user_id || '') || 0) + 1))
-    const lines = [...grouped.entries()].map(([id, count]) => `${desk.names.get(id) || 'موظف'}: ${count}`).slice(0, 8)
-    return say(lines.length ? `بلاغات مفتوحة حسب الموظف:\n${lines.join('\n')}` : 'ما فيه بلاغ فردي مفتوح في القسم.', { kind: 'stats' })
+    if (!open.length) return say('ما فيه بلاغ فردي مفتوح في القسم.', { kind: 'stats' })
+    const lines = open.slice(0, 8).map((row) => `${lineOf(row, actor.id, desk.names)}\nالموظف: ${desk.names.get(row.user_id || '') || 'موظف'}`)
+    const more = open.length > 8 ? `\nوغيرها ${open.length - 8}.` : ''
+    return say(`بلاغات الموظفين: ${open.length}.\n${lines.join('\n')}${more}`, { kind: 'stats' })
   }
   if (/الفني المتابع|مين متابع|من المتابع/.test(question)) {
     const counts = new Map<string, number>()
@@ -965,11 +991,11 @@ function periodReport(desk: Desk, actor: Actor, period: 'today' | 'week'): DeskR
   const start = period === 'today' ? desk.start : desk.weekStart
   const rows = desk.rows.filter((row) => row.created_at >= start)
   const open = rows.filter((row) => row.status === 'مفتوحة').length
-  const urgent = rows.filter((row) => row.priority === 'عاجل' && isActive(row.status)).length
   const waiting = rows.filter((row) => row.status === 'مفتوحة' && !row.assigned_technician).length
   const done = rows.filter((row) => row.status === 'منجزة' || row.status === 'مغلقة').length
+  const urgentNow = desk.rows.filter((row) => row.priority === 'عاجل' && isActive(row.status)).length
   const title = period === 'today' ? 'تقرير اليوم' : 'تقرير الأسبوع'
-  return say(`${title}: دخل ${rows.length} بلاغ. المفتوحة ${open}، والعاجلة غير المنتهية ${urgent}، وغير المسندة ${waiting}، والمنجزة أو المغلقة ${done}.`, { kind: 'stats' })
+  return say(`${title}: دخل ${rows.length} بلاغ. من الداخلين: المفتوحة ${open}، وغير المسندة ${waiting}، والمنجزة أو المغلقة ${done}. العاجلة غير المنتهية الآن ${urgentNow}.`, { kind: 'stats' })
 }
 
 function leastBusyTechnician(desk: Desk) {
@@ -1053,8 +1079,14 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
   }
   if (/بيانات(?:ها)?\s*ناقصة|حسابات\s*ناقصة|بدون قسم|بدون رقم|لم تُغيّر كلمة|لم تغير كلمة/.test(question)) {
     if (!canManage(actor, 'users') && !canManage(actor, 'approvals')) return say('بيانات الحسابات من صلاحية المستخدمين أو الاعتمادات.')
-    const incomplete = desk.people.filter((person) => !person.department || !person.employee_number || person.must_change_password)
-    return say(incomplete.length ? `بيانات ناقصة أو لم تُغيَّر كلمة المرور: ${incomplete.length}.\n${accountNames(incomplete)}` : 'لا توجد حسابات بياناتها ناقصة.', { kind: 'stats' })
+    const missing = desk.people.filter((person) => !person.department || !person.employee_number)
+    const passwordOnly = desk.people.filter((person) => person.must_change_password && person.department && person.employee_number)
+    if (/لم تُغيّر كلمة|لم تغير كلمة/.test(question) && !/ناقصة|بدون قسم|بدون رقم/.test(question)) {
+      return say(passwordOnly.length ? `لم تُغيَّر كلمة المرور بعد: ${passwordOnly.length}.` : 'كل الحسابات غيّرت كلمة المرور.', { kind: 'stats' })
+    }
+    const parts = [missing.length ? `بيانات ناقصة: ${missing.length}.\n${accountNames(missing)}` : 'لا توجد حسابات بلا قسم أو بلا رقم موظف.']
+    if (passwordOnly.length) parts.push(`لم تُغيَّر كلمة المرور بعد: ${passwordOnly.length}. هذا ليس نقصًا في القسم أو رقم الموظف.`)
+    return say(parts.join('\n'), { kind: 'stats' })
   }
   if (/المفتوحة فقط|الحالة مفتوحة/.test(question)) return openStatusReport(desk, actor, 'open')
   if (/غير المنتهية/.test(question)) return openStatusReport(desk, actor, 'active')
@@ -1178,9 +1210,9 @@ function adminDesk(desk: Desk, actor: Actor, question: string): DeskReply | null
   if (/أضف الحل|اضف الحل|انسخ حل|للأسئلة الشائعة|للاسئلة الشائعة/.test(question)) {
     if (!canManage(actor, 'settings')) return say('نسخ الحل إلى الأسئلة الشائعة من صلاحية الإعدادات.')
     const number = question.match(/(\d{3,})/)
-    const hit = number ? ticketByNumber(desk, number[1]) : null
+    const hit = number ? (ticketByNumber(desk, number[1]) || desk.solved.find((row) => String(row.ticket_number) === number[1]) || null) : null
     if (!hit) {
-      const done = desk.rows.filter((row) => (row.resolution || '').trim().length >= 3)
+      const done = desk.solved.length ? desk.solved : desk.rows.filter((row) => (row.resolution || '').trim().length >= 3)
       if (!done.length) return say('لا يوجد بلاغ بحل مسجل يمكن نسخه.', { kind: 'stats' })
       return say('اختر بلاغاً منجزاً له حل، لنسخ هذا الحل إلى الأسئلة الشائعة.', { choices: [...ticketChoices(done), CANCEL], draft: { intent: 'faq', step: 'pick' } })
     }
@@ -1286,7 +1318,7 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     return suggestAssign(desk, hit)
   }
   if (draft.intent === 'faq' && choice) {
-    const hit = desk.rows.find((row) => row.id === choice)
+    const hit = desk.rows.find((row) => row.id === choice) || desk.solved.find((row) => row.id === choice)
     if (!hit || (hit.resolution || '').trim().length < 3) return say('هذا البلاغ بلا حل مسجل.', { draft: null })
     return say(`سيُضاف حل ${formatTicketNo(hit.ticket_number)} إلى الأسئلة الشائعة.`, {
       choices: [CANCEL],
@@ -1420,7 +1452,7 @@ function continueDraft(desk: Desk, actor: Actor, input: DeskInput): DeskReply | 
     return say('اكتب نص الحل في الرسالة التالية.', { draft: { ...draft, step: 'resolution', fault: choice } })
   }
   if (draft.intent === 'rate' && draft.step === 'ticket' && choice) {
-    const hit = desk.rows.find((row) => row.id === choice)
+    const hit = desk.rows.find((row) => row.id === choice) || desk.rateable.find((row) => row.id === choice)
     if (!hit || hit.user_id !== actor.id) return say('هذا البلاغ ليس لك.', { draft: null })
     if (hit.status !== 'منجزة' && hit.status !== 'مغلقة') return say('التقييم يتاح بعد إنجاز البلاغ أو إغلاقه.', { draft: null })
     if (hit.rating) return say('هذا البلاغ مُقيَّم من قبل.', { draft: null })

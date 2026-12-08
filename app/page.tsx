@@ -19,7 +19,7 @@ import { PerformancePanel, ticketsOpenedInRange, type AnalyticsRange } from '@/c
 import { ADMIN_PERMISSIONS, grantedPermissions, hasAdminPermission, permissionSummary } from '@/lib/admin-access'
 import { statusLabel, COMPANY_DOMAIN, EMPLOYEE_NUMBER_HINT, TECH_DEPARTMENT, asRating, departmentLabel, employeeNumberError, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
-import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, type ThreadMessage } from '@/lib/ticket-thread'
+import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { rememberNotices } from '@/lib/seen-notices'
 import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
@@ -335,7 +335,7 @@ export default function Page() {
       setTickets(sortTickets((ticketsData as TicketData[]).map((ticket) => {
         const meta = readTicketMeta(ticket.title)
         const storedAssignee = (ticket as TicketData & { assigned_technician?: string | null }).assigned_technician
-        return { ...ticket, title: meta.problem, assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
+        return { ...ticket, title: visibleProblem(meta.problem), assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
       })))
     }
 
@@ -1386,7 +1386,7 @@ export default function Page() {
                 const fresh = await supabase.from('tickets').select('*').eq('id', selectedTicket.id).maybeSingle()
                 if (fresh.data) {
                   const meta = readTicketMeta(fresh.data.title)
-                  await openAdminTicket({ ...(fresh.data as TicketData), title: meta.problem, assigned_to: fresh.data.assigned_technician || null })
+                  await openAdminTicket({ ...(fresh.data as TicketData), title: visibleProblem(meta.problem), assigned_to: fresh.data.assigned_technician || null })
                 }
                 setTicketActionMsg(
                   action === 'assign'

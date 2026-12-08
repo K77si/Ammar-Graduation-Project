@@ -12,7 +12,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { departmentLabel, statusLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
-import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges } from '@/lib/ticket-thread'
+import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
 import { useTheme } from '@/lib/theme'
@@ -199,7 +199,7 @@ export default function EmployeePage() {
     }).map((ticket) => {
       const meta = readTicketMeta(ticket.title)
       const storedAssignee = (ticket as TicketItem & { assigned_technician?: string | null }).assigned_technician
-      return { ...ticket, title: meta.problem, assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
+      return { ...ticket, title: visibleProblem(meta.problem), assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
     })
     const outageIds = scoped.filter((item) => item.is_outage).map((item) => item.id)
     let yesMap = new Map<string, number>()
@@ -491,7 +491,7 @@ export default function EmployeePage() {
     const source = (fresh as TicketItem) || ticket
     const meta = readTicketMeta(source.title)
     const storedAssignee = (source as TicketItem & { assigned_technician?: string | null }).assigned_technician
-    setSelectedTicket({ ...source, title: meta.problem, assigned_to: storedAssignee || source.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName })
+    setSelectedTicket({ ...source, title: visibleProblem(meta.problem), assigned_to: storedAssignee || source.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName })
     setEvents(history)
     setTicketReplies(thread.messages)
     if (thread.error) setReplyError(thread.error)

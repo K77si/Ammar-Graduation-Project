@@ -20,7 +20,7 @@ import { AVAILABILITY, WORK_STATUSES, acceptsNewTicket, closeStale, isActive, is
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { rankSimilar } from '@/lib/similar'
 import { DesktopNotifyStatus, notifyDesktop, useNotifyPermission } from '@/lib/desktop-notify'
-import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges } from '@/lib/ticket-thread'
+import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
@@ -184,7 +184,7 @@ export default function TechnicianPage() {
       const mapped = (ticketsData as TicketItem[]).map((ticket) => {
         const meta = readTicketMeta(ticket.title)
         const storedAssignee = (ticket as TicketItem & { assigned_technician?: string | null }).assigned_technician
-        return { ...ticket, title: meta.problem, assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
+        return { ...ticket, title: visibleProblem(meta.problem), assigned_to: storedAssignee || ticket.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName }
       })
       const yesMap = yesCountsByTicket((outageVoteRows || []) as Array<{ ticket_id: string; id: string; actor_name: string; note?: string | null; created_at: string }>)
       setOutageYes(yesMap)
@@ -394,7 +394,7 @@ export default function TechnicianPage() {
     const { data: fresh } = await supabase.from('tickets').select('*').eq('id', selectedTicket.id).maybeSingle()
     if (fresh) {
       const meta = readTicketMeta(fresh.title)
-      await openTicket({ ...(fresh as TicketItem), title: meta.problem, assigned_to: fresh.assigned_technician || null })
+      await openTicket({ ...(fresh as TicketItem), title: visibleProblem(meta.problem), assigned_to: fresh.assigned_technician || null })
     }
     setActionMsg(action === 'claim' ? 'تم استلام البلاغ وإسناده إليك.' : action === 'note' ? 'تم حفظ الملاحظة.' : 'تم حفظ الإجراء.')
     fetchQueue(true)

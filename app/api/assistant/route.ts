@@ -2,7 +2,7 @@ import { connection } from 'next/server'
 import { getActor, serviceClient } from '@/lib/server-auth'
 import { FAULT_TYPES } from '@/lib/workflow'
 import { rankSimilar } from '@/lib/similar'
-import { readTicketMeta } from '@/lib/ticket-thread'
+import { readTicketMeta, visibleProblem } from '@/lib/ticket-thread'
 import { interpret } from '@/lib/assistant-desk'
 import { asksDepartmentCatalog, asksEmployeeCount } from '@/lib/assistant-tools'
 import { agentGaveUp, answerFromTools, briefLine, mostlyEnglish, visibleAnswer } from '@/lib/assistant-text'
@@ -157,7 +157,7 @@ export async function POST(request: Request) {
   const knowledge = (faqs || []).map((item) => `- ${item.title}: ${item.body}`).join('\n')
   const solved = (solvedRows || [])
     .filter((row) => staff || !row.is_private)
-    .map((row) => ({ problem: readTicketMeta(row.title).problem, fault: row.fault_type || '', resolution: String(row.resolution || '').trim() }))
+    .map((row) => ({ problem: visibleProblem(readTicketMeta(row.title).problem), fault: row.fault_type || '', resolution: String(row.resolution || '').trim() }))
     .filter((row) => row.resolution.length >= 3)
   const pastFixes = rankSimilar(question || 'الصورة المرفقة', solved, (row) => row.problem, 5, 0.25)
     .map((row) => `- المشكلة: ${row.problem.slice(0, 160)}${row.fault ? ` (${row.fault})` : ''} | الحل: ${row.resolution.slice(0, 240)}`)
