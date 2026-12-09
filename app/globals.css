@@ -3167,16 +3167,17 @@ details.fold[open] > summary::after {
 .ai-chat-reset {
   position: absolute;
   top: 14px;
-  inset-inline-start: 14px;
+  left: 14px;
   z-index: 3;
-  width: 40px;
-  height: 40px;
+  height: 36px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  display: grid;
-  place-items: center;
   background: #f4f4f5;
-  color: #57534e;
+  color: #44403c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
   cursor: pointer;
 }
 

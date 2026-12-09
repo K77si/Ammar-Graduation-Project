@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ArrowUp, Loader2, MessageSquareDashed, Plus } from 'lucide-react'
+import { ArrowUp, Loader2, Plus } from 'lucide-react'
 import { FAULT_TYPES, ticketAction } from '@/lib/workflow'
 import { formatTicketNo } from '@/lib/display'
 import { SanadMark } from '@/components/sanad-mark'
@@ -635,9 +635,7 @@ export function AiAssistant({
   return (
     <section className="ai-gemini ai-chat" data-persona={persona}>
       {!welcome && (
-        <button type="button" className="ai-chat-reset" onClick={backHome} aria-label="محادثة جديدة">
-          <MessageSquareDashed size={18} />
-        </button>
+        <button type="button" className="ai-chat-reset" onClick={backHome}>الرئيسية</button>
       )}
       <div className="ai-thread" ref={transcriptRef} role="log" aria-label="محادثة سند">
         {welcome && (
