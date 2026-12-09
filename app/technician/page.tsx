@@ -826,7 +826,7 @@ export default function TechnicianPage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: actionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} department="" technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating claimHint={selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && !acceptsNewTicket(availability) ? `حالتك ${availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.` : ''} onRun={runTicket} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} />
+            <TicketTools ticket={selectedTicket} actor="technician" userId={userId} department="" technicians={[]} events={events} notes={notes} busy={savingStatus} resolutionDraft={resolutionDraft} showRating claimHint={selectedTicket.status === 'مفتوحة' && !selectedTicket.assigned_to && !acceptsNewTicket(availability) ? `حالتك ${availability}. البلاغات الجديدة لا تُسند إليك حتى تعود متاحاً.` : ''} onRun={runTicket} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} problemText={selectedTicket.title} />
             {similarSolved.length > 0 && (
               <details className="fold" style={{ border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '10px 12px', margin: '0 0 12px' }}>
                 <summary>حلول بلاغات مشابهة ({similarSolved.length})</summary>

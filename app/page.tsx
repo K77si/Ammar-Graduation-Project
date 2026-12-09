@@ -1460,6 +1460,7 @@ export default function Page() {
             {ticketActionMsg && <p style={{ fontSize: '13px', margin: '0 0 10px', color: ticketActionMsg.startsWith('تم') ? '#10b981' : '#ef4444' }}>{ticketActionMsg}</p>}
             <TicketTools
               ticket={{ ...selectedTicket, created_at: selectedTicket.created_at || '' }}
+              problemText={selectedTicket.title}
               actor="admin"
               userId=""
               technicians={users.filter((person) => isTechnicianRole(person.role)).map((person) => ({

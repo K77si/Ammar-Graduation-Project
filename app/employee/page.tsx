@@ -409,6 +409,13 @@ export default function EmployeePage() {
       return
     }
     if (!outageMode) {
+      if (!siteBuilding.trim() || !siteFloor.trim() || !sitePlace.trim()) {
+        setErrorMsg('المبنى والدور والمكان حقول إلزامية.')
+        setSubmitting(false)
+        return
+      }
+    }
+    if (!outageMode) {
       const dept = headDepartment || headDeptRef.current
       const merge = await supabase
         .from('tickets')
@@ -644,6 +651,10 @@ export default function EmployeePage() {
   const matchedFaqs = useMemo(() => (
     outageMode ? [] : quickTips(title, faultType, faqs)
   ), [title, faultType, faqs, outageMode])
+  const locationComplete = outageMode || (siteBuilding.trim().length > 0 && siteFloor.trim().length > 0 && sitePlace.trim().length > 0)
+  const canSubmitTicket = title.trim().length >= 5
+    && (outageMode || priority !== 'عاجل' || priorityReason.trim().length >= 3)
+    && locationComplete
   const canReply = Boolean(selectedTicket && selectedTicket.user_id === userId && selectedTicket.status !== 'مغلقة' && selectedTicket.status !== 'ملغاة')
 
   if (!entered) return <main className="employee-portal" style={{ minHeight: '100vh' }} aria-busy="true" />
@@ -948,7 +959,7 @@ export default function EmployeePage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: 0, color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} />
+            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} problemText={selectedTicket.title} />
             {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
 
             {/* الردود */}
@@ -1057,15 +1068,16 @@ export default function EmployeePage() {
                 </div>
               )}
               {(outageMode || priority === 'عاجل') && <input className="ticket-compose-input" value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
-              <details className="fold ticket-compose-fold">
-                <summary>{outageMode ? 'المبنى والدور والمكان والمرفقات (اختياري)' : 'المبنى والدور والمكان ورقم الجهاز والمرفقات (اختياري)'}</summary>
+              <details className="fold ticket-compose-fold" open={!outageMode}>
+                <summary>{outageMode ? 'المبنى والدور والمكان والمرفقات (اختياري)' : 'المبنى والدور والمكان (إلزامي) · رقم الجهاز والمرفقات (اختياري)'}</summary>
                 <div className="ticket-compose-extra">
                   <div>
-                    <input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى" aria-label="المبنى" />
-                    <input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور" aria-label="الدور" />
-                    <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان" aria-label="المكان" />
+                    <input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى *" aria-label="المبنى" required={!outageMode} />
+                    <input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور *" aria-label="الدور" required={!outageMode} />
+                    <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان *" aria-label="المكان" required={!outageMode} />
                     {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
+                  {!outageMode && !locationComplete && <p className="ticket-compose-hint" role="status">المبنى والدور والمكان حقول إلزامية قبل الإرسال.</p>}
                   <label className="ticket-compose-file">
                     <span>إرفاق ملفات</span>
                     <small>{ticketFiles.length ? ticketFiles.map((file) => file.name).join('، ') : 'صورة أو PDF، حتى 3 ملفات، أقل من 5 ميغابايت لكل ملف'}</small>
@@ -1082,16 +1094,8 @@ export default function EmployeePage() {
                   </label>
                 </div>
               </details>
-              {!outageMode && matchedFaqs.length === 0 && faqs.length > 0 && (
-                <details className="fold ticket-solutions ticket-compose-fold">
-                  <summary>حلول قد تغنيك عن البلاغ</summary>
-                  {faqs.map((item) => (
-                    <p key={item.id}><b>{item.title}: </b>{item.body}</p>
-                  ))}
-                </details>
-              )}
               <div className="ticket-compose-foot">
-                <button type="submit" disabled={submitting}>
+                <button type="submit" disabled={submitting || !canSubmitTicket}>
                   {submitting ? 'جاري الإرسال...' : 'إرسال البلاغ'}
                 </button>
               </div>

@@ -97,14 +97,21 @@ const BUILTIN_TIPS: Record<string, QuickTip> = {
   }
 }
 
+export function faqMatchesFault(item: QuickTip, fault: string) {
+  const tipFault = suggestFault(`${item.title} ${item.body}`)
+  if (!fault || fault === 'أخرى') return tipFault === 'أخرى'
+  return tipFault === fault
+}
+
 export function quickTips(problem: string, fault: string, faqs: QuickTip[]) {
+  const pool = faqs.filter((item) => faqMatchesFault(item, fault))
   const text = problem.trim()
-  if (text.length < 6) return []
-  const ranked = rankSimilar(text, faqs, (item) => `${item.title} ${item.body}`, 2, 0.25)
-  if (ranked.length) return ranked
+  if (text.length >= 6) {
+    const ranked = rankSimilar(text, pool, (item) => `${item.title} ${item.body}`, 2, 0.25)
+    if (ranked.length) return ranked
+  }
+  if (pool.length) return pool.slice(0, 2)
   if (fault && fault !== 'أخرى') {
-    const related = faqs.filter((item) => suggestFault(`${item.title} ${item.body}`) === fault)
-    if (related.length) return related.slice(0, 2)
     const builtin = BUILTIN_TIPS[fault]
     if (builtin) return [builtin]
   }

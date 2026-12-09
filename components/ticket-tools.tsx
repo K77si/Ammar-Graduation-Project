@@ -25,14 +25,25 @@ type ToolsProps = {
   resolutionDraft?: string
   showRating?: boolean
   claimHint?: string
+  problemText?: string
+}
+
+export function TicketProblemBody({ problem, labelId = 'ticket-problem-label' }: { problem: string; labelId?: string }) {
+  const text = problem.trim() || '—'
+  return (
+    <section className="ticket-problem-block" aria-labelledby={labelId}>
+      <h4 id={labelId} className="ticket-problem-label">نص البلاغ</h4>
+      <p className="ticket-problem-text">{text}</p>
+    </section>
+  )
 }
 
 export function TicketTools(props: ToolsProps) {
-  const { ticket } = props
-  return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.reopen_reason || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} />
+  const { ticket, problemText } = props
+  return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.reopen_reason || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} problemText={problemText ?? ticket.title} />
 }
 
-function Tools({ ticket, actor, userId, department = '', technicians, events, notes, busy, onRun, onOutageChanged, resolutionDraft, showRating, claimHint = '' }: ToolsProps) {
+function Tools({ ticket, actor, userId, department = '', technicians, events, notes, busy, onRun, onOutageChanged, resolutionDraft, showRating, claimHint = '', problemText = '' }: ToolsProps) {
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState(resolutionDraft || ticket.resolution || '')
   const [note, setNote] = useState('')
@@ -55,8 +66,18 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
   const finishedAt = ticketFinishedAt(ticket, events)
   const visibleNotes = visibleTicketNotes(notes, actor)
 
+  const locationUnset = 'غير محدد'
+  const bodyText = problemText.trim() || ticket.title?.trim() || '—'
+
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
+      <TicketProblemBody problem={bodyText} labelId={`ticket-problem-${ticket.id}`} />
+      <div className="ticket-location-grid" aria-label="موقع البلاغ">
+        <div><b>المبنى</b><span>{place.building.trim() || locationUnset}</span></div>
+        <div><b>الدور</b><span>{place.floor.trim() || locationUnset}</span></div>
+        <div><b>المكان</b><span>{place.place.trim() || locationUnset}</span></div>
+        <div><b>رقم الجهاز</b><span>{ticket.device_number?.trim() || locationUnset}</span></div>
+      </div>
       <div className="ticket-times">
         <div>
           <span>وقت الفتح</span>
@@ -77,10 +98,6 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
         {ticket.is_private && <Chip label="الخصوصية" value="خاص (لا يطّلع عليه رئيس القسم)" />}
         {ticket.fault_type && <Chip label="العطل" value={ticket.fault_type} />}
         {ticket.affected_department && <Chip label="القسم" value={ticket.affected_department} />}
-        {place.building && <Chip label="المبنى" value={place.building} />}
-        {place.floor && <Chip label="الدور" value={place.floor} />}
-        {place.place && <Chip label="المكان" value={place.place} />}
-        {ticket.device_number && <Chip label="الجهاز" value={ticket.device_number} />}
         {delayed && <Chip label="تنبيه" value="مضى عليه أكثر من يوم دون أن يستلمه فني" tone="danger" />}
       </div>
       {ticket.priority === 'عاجل' && ticket.priority_reason && (
@@ -122,13 +139,12 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
         </Box>
       )}
       {(actor === 'admin' || actor === 'head') && (ticket.status === 'منجزة' || ticket.status === 'مغلقة') && (
-        <Box title="فتح البلاغ">
-          <p style={muted}>اكتب سبب الفتح. يعود البلاغ إلى قائمة الانتظار بلا فني.</p>
-          <Row>
-            <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="سبب الفتح" aria-label="سبب الفتح" style={field} />
-            <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => onRun('reopen', { reason: reason.trim() })} style={ghostBtn}>فتح البلاغ</button>
-          </Row>
-        </Box>
+        <div className="ticket-reopen-card">
+          <h4 className="ticket-reopen-title">إعادة فتح البلاغ</h4>
+          <p className="ticket-reopen-lead">إذا عادت المشكلة، اكتب سبب الفتح. يعود البلاغ إلى قائمة الانتظار بلا فني.</p>
+          <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="سبب الفتح (3 أحرف على الأقل)" aria-label="سبب الفتح" className="ticket-reopen-field" />
+          <button type="button" className="ticket-reopen-action" disabled={busy || reason.trim().length < 3} onClick={() => onRun('reopen', { reason: reason.trim() })}>فتح البلاغ</button>
+        </div>
       )}
 
       {staff && !finished && !(actor === 'technician' && ticket.status === 'مفتوحة' && unassigned) && (
