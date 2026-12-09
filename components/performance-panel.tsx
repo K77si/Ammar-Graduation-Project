@@ -216,7 +216,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
     ['استلام العاجل', formatDuration(stats.urgentClaim), 'العاجلة وبلاغات تعطل الأقسام'],
     ['استُلمت خلال يوم', stats.claimedWithinDay === null ? '—' : `${stats.claimedWithinDay}%`, 'من البلاغات المستلمة'],
     ['متوسط وقت الحل', formatDuration(stats.resolve), 'من فتح البلاغ حتى إنجازه'],
-    ['رضا الموظفين', stats.rating === null ? '—' : `${stats.rating.toFixed(1)} / 5`, `من ${stats.rated} تقييم`],
+    ['رضا الموظفين', stats.rating === null ? '—' : `${stats.rating.toFixed(1)} من 5`, `من ${stats.rated} تقييم`],
     ['نسبة إعادة الفتح', stats.reopenRate === null ? '—' : `${stats.reopenRate}%`, 'كلما قلّت كان الحل أدق']
   ]
   const activePeriod = periodLabel(range)
@@ -235,7 +235,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
           done: tech.done,
           active: tech.active,
           resolve: formatDuration(tech.resolve),
-          rating: tech.rating === null ? '—' : `${tech.rating.toFixed(1)} / 5`,
+          rating: tech.rating === null ? '—' : `${tech.rating.toFixed(1)} من 5`,
           rated: tech.rated
         })),
         reviews: stats.perTech.flatMap((tech) => tech.reviews.map((review) => ({
@@ -341,7 +341,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
                     <td>{tech.done}</td>
                     <td>{tech.active}</td>
                     <td>{formatDuration(tech.resolve)}</td>
-                    <td>{tech.rating === null ? '—' : `${tech.rating.toFixed(1)} / 5 (${tech.rated})`}</td>
+                    <td>{tech.rating === null ? '—' : `${tech.rating.toFixed(1)} من 5، ${tech.rated} تقييم`}</td>
                   </tr>
                   {showRaterNotes && openNotes[tech.id] && tech.reviews.length > 0 && (
                     <tr>
