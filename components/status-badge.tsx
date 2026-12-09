@@ -1,6 +1,7 @@
-import { statusLabel } from '@/lib/display'
+import { ticketStatusPresentation } from '@/lib/display'
 
 const TONES: Record<string, { color: string; background: string }> = {
+  'معاد فتحه': { color: '#c2410c', background: 'rgba(234, 88, 12, 0.14)' },
   'مفتوحة': { color: '#d97706', background: 'rgba(245, 158, 11, 0.12)' },
   'قيد المعالجة': { color: '#2563eb', background: 'rgba(59, 130, 246, 0.12)' },
   'بانتظار الموظف': { color: '#9333ea', background: 'rgba(168, 85, 247, 0.12)' },
@@ -9,8 +10,9 @@ const TONES: Record<string, { color: string; background: string }> = {
   'ملغاة': { color: '#94a3b8', background: 'rgba(148, 163, 184, 0.14)' }
 }
 
-const LEGEND: Array<[string, string]> = [
+const LEGEND: Array<[string, string, string?]> = [
   ['مفتوحة', 'بانتظار فني'],
+  ['معاد فتحه', 'أُعيد فتحه من رئيس القسم أو مدير النظام', 'reopened'],
   ['قيد المعالجة', 'فني يعمل عليه'],
   ['بانتظار الموظف', 'ينتظر رد الموظف'],
   ['منجزة', 'ينتظر التأكيد'],
@@ -21,9 +23,11 @@ const LEGEND: Array<[string, string]> = [
 export function StatusLegend() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
-      {LEGEND.map(([status, meaning]) => (
+      {LEGEND.map(([status, meaning, kind]) => (
         <div key={status} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ minWidth: '130px' }}><StatusBadge status={status} /></span>
+          <span style={{ minWidth: '130px' }}>
+            {kind === 'reopened' ? <StatusBadge status="مفتوحة" reopenReason="مثال" /> : <StatusBadge status={status} />}
+          </span>
           <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{meaning}</span>
         </div>
       ))}
@@ -31,9 +35,10 @@ export function StatusLegend() {
   )
 }
 
-export function StatusBadge({ status }: { status?: string | null }) {
-  const tone = TONES[status || ''] || TONES['مفتوحة']
-  return <ToneBadge label={statusLabel(status)} color={tone.color} background={tone.background} />
+export function StatusBadge({ status, reopenReason }: { status?: string | null; reopenReason?: string | null }) {
+  const label = ticketStatusPresentation(status, reopenReason)
+  const tone = TONES[label] || TONES[status || ''] || TONES['مفتوحة']
+  return <ToneBadge label={label} color={tone.color} background={tone.background} />
 }
 
 const PRIORITY_TONES: Record<string, { color: string; background: string }> = {

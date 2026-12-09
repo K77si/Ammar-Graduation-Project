@@ -5,7 +5,7 @@ import { formatTicketWhen, statusLabel, ticketClaimedAt, ticketFinishedAt, unpac
 import { OriginBadge, OriginFilter, originOf, stripOrigin } from '@/components/origin-badge'
 import { noteAudienceLabel, packNoteBody, parseTicketNote, visibleTicketNotes, type NoteAudience, type TicketNoteRow } from '@/lib/internal-note'
 import { OutageConfirmPanel } from '@/components/outage-confirm-panel'
-import { ADMIN_CLOSE_REASONS, AVAILABILITY, FAULT_TYPES, acceptsNewTicket, canReopen, isDelayed, type WorkflowTicket } from '@/lib/workflow'
+import { ADMIN_CLOSE_REASONS, AVAILABILITY, FAULT_TYPES, acceptsNewTicket, isDelayed, type WorkflowTicket } from '@/lib/workflow'
 
 type TechnicianOption = { id: string; name: string; availability?: string | null; openCount: number }
 type EventRow = { id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }
@@ -29,7 +29,7 @@ type ToolsProps = {
 
 export function TicketTools(props: ToolsProps) {
   const { ticket } = props
-  return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} />
+  return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.reopen_reason || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} />
 }
 
 function Tools({ ticket, actor, userId, department = '', technicians, events, notes, busy, onRun, onOutageChanged, resolutionDraft, showRating, claimHint = '' }: ToolsProps) {
@@ -88,6 +88,11 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
           <b>سبب الأهمية: </b>{ticket.priority_reason}
         </p>
       )}
+      {ticket.reopen_reason?.trim() && (
+        <p className="ticket-priority-reason" dir="rtl">
+          <b>سبب الفتح: </b>{ticket.reopen_reason.trim()}
+        </p>
+      )}
       <OutageConfirmPanel
         ticket={ticket}
         role={actor === 'head' ? 'department_head' : actor === 'employee' ? 'user' : actor === 'technician' ? 'technician' : actor === 'admin' ? 'admin' : 'user'}
@@ -116,12 +121,12 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
           <button type="button" disabled={busy} onClick={() => onRun('confirm')} style={primaryBtn}>نعم، أغلِق البلاغ</button>
         </Box>
       )}
-      {owner && canReopen(ticket) && (
-        <Box title="هل عادت المشكلة؟">
-          <p style={muted}>متاح خلال 7 أيام من الإنجاز.</p>
+      {(actor === 'admin' || actor === 'head') && (ticket.status === 'منجزة' || ticket.status === 'مغلقة') && (
+        <Box title="فتح البلاغ">
+          <p style={muted}>اكتب سبب الفتح. يعود البلاغ إلى قائمة الانتظار بلا فني.</p>
           <Row>
-            <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="صِف ما عاد من المشكلة" aria-label="سبب إعادة الفتح" style={field} />
-            <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => onRun('reopen', { reason })} style={ghostBtn}>إعادة فتح البلاغ</button>
+            <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="سبب الفتح" aria-label="سبب الفتح" style={field} />
+            <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => onRun('reopen', { reason: reason.trim() })} style={ghostBtn}>فتح البلاغ</button>
           </Row>
         </Box>
       )}

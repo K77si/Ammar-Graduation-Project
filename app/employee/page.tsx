@@ -9,7 +9,7 @@ import { PriorityBadge, StatusBadge } from '@/components/status-badge'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
-import { departmentLabel, statusLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches, ticketStatusPresentation } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem } from '@/lib/ticket-thread'
@@ -47,6 +47,7 @@ interface TicketItem {
   is_outage?: boolean | null
   affected_department?: string | null
   cancel_reason?: string | null
+  reopen_reason?: string | null
   resolved_at?: string | null
   closed_at?: string | null
 }
@@ -539,7 +540,7 @@ export default function EmployeePage() {
     const done: Record<string, string> = {
       cancel: 'تم إلغاء البلاغ.',
       confirm: 'تم إغلاق البلاغ. شكراً لتأكيدك.',
-      reopen: 'أُعيد فتح البلاغ وأُحيل إلى الدعم التقني.'
+      reopen: isHead ? 'تم فتح البلاغ، وعاد إلى قائمة الانتظار.' : 'أُعيد فتح البلاغ وأُحيل إلى الدعم التقني.'
     }
     fetchEmployeeData(userId, true)
     const { data: fresh } = await supabase.from('tickets').select('*').eq('id', selectedTicket.id).maybeSingle()
@@ -766,7 +767,7 @@ export default function EmployeePage() {
             <b>يوجد بلاغ مفتوح عن تعطل القسم. </b>
             يعمل الفنيون عليه، ويمكنك متابعته من هنا.
             {openOutages.map((ticket) => (
-              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {statusLabel(ticket.status)}</button>
+              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {ticketStatusPresentation(ticket.status, ticket.reopen_reason)}</button>
             ))}
           </div>
         )}
@@ -776,7 +777,7 @@ export default function EmployeePage() {
             <b>يوجد بلاغ مفتوح عن تعطل القسم. </b>
             تابِعه بدلاً من فتح بلاغ جديد عن العطل نفسه.
             {openOutages.map((ticket) => (
-              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {statusLabel(ticket.status)}</button>
+              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ display: 'block', marginTop: '6px', background: 'transparent', border: 'none', color: '#b45309', cursor: 'pointer', fontWeight: 700, textAlign: 'right' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title} · {ticketStatusPresentation(ticket.status, ticket.reopen_reason)}</button>
             ))}
           </div>
         )}
@@ -866,7 +867,7 @@ export default function EmployeePage() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
+                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
                   </tr>
                 ))}
@@ -905,7 +906,7 @@ export default function EmployeePage() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} /></td>
+                    <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell">
                       {t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني')}
                     </td>
@@ -928,7 +929,7 @@ export default function EmployeePage() {
               <div>
                 <div className="tech-sheet-kicker">
                   <span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(selectedTicket.ticket_number)}</span>
-                  <StatusBadge status={selectedTicket.status} />
+                  <StatusBadge status={selectedTicket.status} reopenReason={selectedTicket.reopen_reason} />
                   {selectedTicket.rating ? <span className="tech-sheet-rate">التقييم {selectedTicket.rating}/5</span> : null}
                 </div>
                 <h3 id="employee-ticket-title">{selectedTicket.title}</h3>

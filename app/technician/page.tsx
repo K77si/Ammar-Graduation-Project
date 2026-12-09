@@ -12,7 +12,7 @@ import { ticketsOpenedInRange, type AnalyticsRange } from '@/components/performa
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
 import { TicketConversation } from '@/components/ticket-conversation'
-import { statusLabel, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { ticketStatusPresentation, asRating, departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
 import { criticalOutageTicket, yesCountsByTicket } from '@/lib/outage-confirm'
@@ -88,6 +88,7 @@ interface TicketItem {
   is_outage?: boolean | null
   affected_department?: string | null
   cancel_reason?: string | null
+  reopen_reason?: string | null
   resolved_at?: string | null
   closed_at?: string | null
 }
@@ -805,7 +806,7 @@ export default function TechnicianPage() {
               <div>
                 <div className="tech-sheet-kicker">
                   <span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(selectedTicket.ticket_number)}</span>
-                  <StatusBadge status={selectedTicket.status} />
+                  <StatusBadge status={selectedTicket.status} reopenReason={selectedTicket.reopen_reason} />
                   {asRating(selectedTicket.rating) !== null && <span className="tech-sheet-rate">التقييم {asRating(selectedTicket.rating)}/5</span>}
                 </div>
                 <h3 id="tech-ticket-title">{selectedTicket.title}</h3>
@@ -857,7 +858,7 @@ export default function TechnicianPage() {
               <p className="ticket-reply-note">{selectedTicket.status === 'مغلقة' || selectedTicket.status === 'ملغاة' ? 'سجل الردود مع مقدّم البلاغ.' : 'هذه الرسالة تصل لمقدّم البلاغ. صندوق سند فوق لتنفيذ الإجراء بكلامك.'}</p>
               <TicketConversation requester={raiserName(selectedTicket)} problem={selectedTicket.title} messages={ticketReplies} />
               {(selectedTicket.status === 'مغلقة' || selectedTicket.status === 'ملغاة') ? (
-                <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>البلاغ {statusLabel(selectedTicket.status)}، ولا يمكن إضافة ردود عليه.</p>
+                <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>البلاغ {ticketStatusPresentation(selectedTicket.status, selectedTicket.reopen_reason)}، ولا يمكن إضافة ردود عليه.</p>
               ) : <>
               {templates.length > 0 && (
                 <select aria-label="رد جاهز" value="" onChange={(event) => { if (event.target.value) setReplyText(event.target.value) }} style={{ marginBottom: '8px', background: 'var(--field)', color: 'inherit', width: '100%', border: '1px solid #c4b5fd', borderRadius: '8px', padding: '8px' }}>
@@ -934,7 +935,7 @@ function TicketTable({ loading, tickets, names, numbers, departments, onOpen, sh
                     {number ? <span className="tech-queue-requester-no" dir="ltr">{number}</span> : null}
                   </div>
                 </td>
-                {showStatus && <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} /></td>}
+                {showStatus && <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} reopenReason={ticket.reopen_reason} /></td>}
                 <td className="tech-queue-pill-cell"><PriorityBadge priority={ticket.priority} /></td>
               </tr>
             )

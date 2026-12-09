@@ -18,7 +18,7 @@ import {
   employeeNumberError,
   passwordRuleText,
   roleLabel,
-  statusLabel,
+  ticketStatusPresentation,
   savedDepartments,
   storedDepartment
 } from '@/lib/display'
@@ -62,6 +62,7 @@ type Row = {
   affected_department: string | null
   rating: number | null
   resolution: string | null
+  reopen_reason: string | null
 }
 type Person = {
   id: string
@@ -103,7 +104,7 @@ export type Desk = {
   settings: { ai_enabled: boolean; email_alerts: boolean; strict_auth: boolean; force_password_change: boolean }
 }
 
-const COLUMNS = 'id, title, status, created_at, priority, fault_type, assigned_technician, user_id, ticket_number, is_outage, is_private, affected_department, rating, resolution'
+const COLUMNS = 'id, title, status, created_at, priority, fault_type, assigned_technician, user_id, ticket_number, is_outage, is_private, affected_department, rating, resolution, reopen_reason'
 const ROLE_CHOICES: DeskChoice[] = [
   { id: 'user', label: 'موظف' },
   { id: 'technician', label: 'فني الدعم' },
@@ -142,7 +143,7 @@ function lineOf(row: Row, actorId: string, names: Map<string, string>) {
   const who = !row.assigned_technician ? 'غير مسند' : row.assigned_technician === actorId ? 'مسند لك' : `الفني: ${names.get(row.assigned_technician) || 'فني'}`
   const tag = row.priority === 'عاجل' ? 'عاجل' : ''
   const no = formatTicketNo(row.ticket_number)
-  const status = statusLabel(row.status)
+  const status = ticketStatusPresentation(row.status, row.reopen_reason)
   const problem = problemOf(row).slice(0, 80)
   const marks = [tag, row.is_outage ? 'تعطل قسم' : '', row.is_private ? 'خاص' : '', who].filter(Boolean)
   const meta = marks.length ? `${status} · ${marks.join(' · ')}` : status
@@ -424,11 +425,11 @@ function priorityHelp(question: string) {
 function statusHelp(question: string) {
   if (!/معنى|يعني|شرح/.test(question)) return ''
   const lines = [
-    [/مفتوح/, 'مفتوح: البلاغ في الانتظار حتى يستلمه فني.'],
+    [/مفتوح/, 'مفتوح: البلاغ في الانتظار حتى يستلمه فني. إن رُفع بعد الإغلاق يظهر «معاد فتحه» مع سبب الفتح.'],
     [/معالج/, 'قيد المعالجة: استلمه فني ويعمل عليه.'],
     [/بانتظار/, 'بانتظار رد الموظف: الفني طلب معلومة، ويعود للعمل بعد الرد.'],
     [/منجز/, 'منجز: كتب الفني الحل، وبانتظار تأكيد الموظف، ثم يُغلق بعد 3 أيام.'],
-    [/مغلق/, 'مغلق: انتهى البلاغ، ويمكن لصاحبه إعادة فتحه خلال 7 أيام.'],
+    [/مغلق/, 'مغلق: انتهى البلاغ. يفتحه رئيس القسم أو مدير النظام مع ذكر السبب.'],
     [/ملغ/, 'ملغاة: أُلغي البلاغ ولن يُعالَج.']
   ] as const
   const hit = lines.filter(([pattern]) => pattern.test(question)).map(([, text]) => text)
@@ -463,7 +464,7 @@ function helpPreface(desk: Desk, actor: Actor, question: string) {
   const bits = []
   if (similar) bits.push(`عندك بلاغ مفتوح مشابه ${formatTicketNo(similar.ticket_number)} بعنوان «${problemOf(similar).slice(0, 50)}». لا تفتح بلاغاً جديداً إذا كانت نفس المشكلة.`)
   const closed = desk.rows.find((row) => row.user_id === actor.id && (row.status === 'مغلقة' || row.status === 'منجزة') && Date.now() - new Date(row.created_at).getTime() < 10 * 86400000 && similarity(question, problemOf(row)) >= 0.5)
-  if (/رجعت|عادت|رجعت المشكلة|من جديد/.test(question) && closed) bits.push(`يمكن إعادة فتح ${formatTicketNo(closed.ticket_number)} خلال 7 أيام من إنجازه بدل بلاغ جديد.`)
+  if (/رجعت|عادت|رجعت المشكلة|من جديد/.test(question) && closed) bits.push(`إذا رجعت مشكلة ${formatTicketNo(closed.ticket_number)}، رئيس القسم أو مدير النظام يفتح البلاغ مع ذكر السبب.`)
   const group = clusters(desk.rows)
   if (group.length && desk.role !== 'user' && canSeeTickets(actor, desk.role)) {
     bits.push(`تنبيه عطل جماعي: ${group.map(([fault, count]) => `${fault} (${count})`).join('، ')} خلال الساعات الأخيرة.`)
@@ -704,12 +705,7 @@ function employeeDesk(desk: Desk, actor: Actor, question: string): DeskReply | n
     return say(rows.length ? `الفني ينتظر ردك في:\n${rows.map((row) => lineOf(row, actor.id, desk.names)).join('\n')}` : 'ما فيه بلاغ بانتظار ردك.', { kind: 'stats' })
   }
   if (/رجعت|عادت/.test(question)) {
-    const closed = desk.rows.find((row) => row.user_id === actor.id && (row.status === 'مغلقة' || row.status === 'منجزة'))
-    if (!closed) return say('ما فيه بلاغ مغلق حديث يمكن إعادة فتحه. افتح بلاغاً جديداً إذا استمرت المشكلة.', { kind: 'stats' })
-    return say(`إذا رجعت مشكلة ${formatTicketNo(closed.ticket_number)} خلال 7 أيام من إنجازه، أعد فتحه بدل بلاغ جديد.`, {
-      kind: 'action',
-      followups: [{ kind: 'reopen', ticketId: closed.id, label: `أعد فتح ${formatTicketNo(closed.ticket_number)}` }]
-    })
+    return say('إذا رجعت المشكلة، اطلب من رئيس قسمك أو من مدير النظام فتح البلاغ مع ذكر السبب، أو افتح بلاغاً جديداً.', { kind: 'stats' })
   }
   if (/تقييم|انحلت|تحلت/.test(question) && !/ضعيف|منخفض|سيئ/.test(question)) {
     const done = desk.rateable.filter((row) => row.user_id === actor.id && !row.rating)
@@ -729,7 +725,7 @@ function technicianDesk(desk: Desk, actor: Actor, question: string, ticketId = '
     const no = formatTicketNo(hit.ticket_number)
     if (!hit.assigned_technician) return say(`${no} غير مسند. ما فيه فني يعمل عليه بعد.`, { kind: 'stats' })
     const mine = hit.assigned_technician === actor.id ? '، وهو مسند إليك' : ''
-    return say(`${no} مع ${assigneeName(desk, hit)}${mine}، وحالته «${statusLabel(hit.status)}».`, { kind: 'stats' })
+    return say(`${no} مع ${assigneeName(desk, hit)}${mine}، وحالته «${ticketStatusPresentation(hit.status, hit.reopen_reason)}».`, { kind: 'stats' })
   }
   if (/تعطل القسم|عطل جماعي/.test(question)) {
     const rows = desk.rows.filter((row) => row.is_outage && isActive(row.status))

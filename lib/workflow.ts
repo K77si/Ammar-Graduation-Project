@@ -30,6 +30,7 @@ export type WorkflowTicket = {
   is_outage?: boolean | null
   affected_department?: string | null
   cancel_reason?: string | null
+  reopen_reason?: string | null
   resolved_at?: string | null
   closed_at?: string | null
   assigned_to?: string | null
@@ -50,11 +51,6 @@ export function withinDays(value: string | null | undefined, days: number) {
   const time = new Date(value || '').getTime()
   if (Number.isNaN(time)) return false
   return Date.now() - time <= days * 24 * 60 * 60 * 1000
-}
-
-export function canReopen(ticket: WorkflowTicket) {
-  if (ticket.status !== 'منجزة' && ticket.status !== 'مغلقة') return false
-  return withinDays(ticket.resolved_at || ticket.closed_at || ticket.created_at, 7)
 }
 
 export function suggestPriority(text: string): (typeof PRIORITIES)[number] {

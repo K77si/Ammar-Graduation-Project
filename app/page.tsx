@@ -17,7 +17,7 @@ import { TicketSearch } from '@/components/ticket-search'
 import { KnowledgeEditor } from '@/components/knowledge-editor'
 import { PerformancePanel, ticketsOpenedInRange, type AnalyticsRange } from '@/components/performance-panel'
 import { ADMIN_PERMISSIONS, grantedPermissions, hasAdminPermission, permissionSummary } from '@/lib/admin-access'
-import { statusLabel, COMPANY_DOMAIN, EMPLOYEE_NUMBER_HINT, TECH_DEPARTMENT, asRating, departmentLabel, employeeNumberError, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { ticketStatusPresentation, COMPANY_DOMAIN, EMPLOYEE_NUMBER_HINT, TECH_DEPARTMENT, asRating, departmentLabel, employeeNumberError, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
 import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
@@ -78,6 +78,7 @@ interface TicketData {
   is_outage?: boolean | null
   affected_department?: string | null
   cancel_reason?: string | null
+  reopen_reason?: string | null
   resolved_at?: string | null
   closed_at?: string | null
 }
@@ -1426,7 +1427,7 @@ export default function Page() {
                                 {requester?.employee_number ? <Ltr as="span" className="tech-queue-requester-no">{requester.employee_number}</Ltr> : null}
                               </div>
                             </td>
-                            <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} /></td>
+                            <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} reopenReason={ticket.reopen_reason} /></td>
                             <td className="tech-queue-pill-cell"><PriorityBadge priority={ticket.priority} /></td>
                           </tr>
                         )
@@ -1451,7 +1452,7 @@ export default function Page() {
               <button onClick={() => setSelectedTicket(null)} aria-label="إغلاق" title="إغلاق" style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={20} /></button>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '1rem', fontSize: '13px', alignItems: 'center' }}>
-              <StatusBadge status={selectedTicket.status} />
+              <StatusBadge status={selectedTicket.status} reopenReason={selectedTicket.reopen_reason} />
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>مقدّم البلاغ:</b> {users.find((person) => person.id === selectedTicket.user_id)?.full_name || 'غير معروف'}{users.find((person) => person.id === selectedTicket.user_id)?.employee_number ? <> · رقم الموظف: <Ltr as="b">{users.find((person) => person.id === selectedTicket.user_id)?.employee_number}</Ltr></> : null}</span>
               <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>الفني:</b> {selectedTicket.assigneeName || users.find((person) => person.id === selectedTicket.assigned_to)?.full_name || 'بانتظار فني'}</span>
               {asRating(selectedTicket.rating) !== null && <span style={{ background: 'var(--field)', padding: '6px 12px', borderRadius: '8px' }}><b>التقييم:</b> {asRating(selectedTicket.rating)}/5</span>}
@@ -1496,7 +1497,9 @@ export default function Page() {
                       ? 'تم حفظ الملاحظة.'
                       : action === 'admin_close'
                         ? 'تم إغلاق البلاغ.'
-                        : 'تم حفظ الإجراء.'
+                        : action === 'reopen'
+                          ? 'تم فتح البلاغ، وعاد إلى قائمة الانتظار.'
+                          : 'تم حفظ الإجراء.'
                 )
               }}
             />
@@ -1504,7 +1507,7 @@ export default function Page() {
             <TicketConversation requester={users.find((person) => person.id === selectedTicket.user_id)?.full_name || 'غير معروف'} problem={selectedTicket.title} messages={ticketThread} />
             {ticketReplyError && <p style={{ color: '#ef4444', fontSize: '12px' }}>{ticketReplyError}</p>}
             {selectedTicket.status === 'مغلقة' || selectedTicket.status === 'ملغاة' ? (
-              <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>البلاغ {statusLabel(selectedTicket.status)}، ولا يمكن إضافة ردود عليه.</p>
+              <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>البلاغ {ticketStatusPresentation(selectedTicket.status, selectedTicket.reopen_reason)}، ولا يمكن إضافة ردود عليه.</p>
             ) : (
               <form onSubmit={handleAdminReply} style={{ display: 'flex', gap: '8px' }}>
                 <input aria-label="الرد" value={ticketReply} onChange={(event) => setTicketReply(event.target.value)} placeholder="اكتب رداً يظهر للموظف والفني..." style={{ flex: 1, background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '10px', padding: '10px 12px', color: 'var(--text)', outline: 'none' }} />
