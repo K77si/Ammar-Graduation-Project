@@ -92,18 +92,27 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
           <b>{formatTicketWhen(finishedAt)}</b>
         </div>
       </div>
-      <div className="ticket-facts">
-        <Chip label="الأهمية" value={ticket.priority || 'عادي'} tone={ticket.priority === 'عاجل' ? 'danger' : undefined} />
-        {ticket.is_outage && <Chip label="النوع" value="بلاغ قسم" tone="warn" />}
-        {ticket.is_private && <Chip label="الخصوصية" value="خاص (لا يطّلع عليه رئيس القسم)" />}
-        {ticket.fault_type && <Chip label="العطل" value={ticket.fault_type} />}
-        {ticket.affected_department && <Chip label="القسم" value={ticket.affected_department} />}
-        {delayed && <Chip label="تنبيه" value="مضى عليه أكثر من يوم دون أن يستلمه فني" tone="danger" />}
-      </div>
-      {ticket.priority === 'عاجل' && ticket.priority_reason && (
-        <p className="ticket-priority-reason" dir="rtl">
-          <b>سبب الأهمية: </b>{ticket.priority_reason}
-        </p>
+      <section className="ticket-detail-grid" aria-label="تفاصيل البلاغ">
+        <article className={ticket.priority === 'عاجل' ? 'is-urgent' : ''}>
+          <b>الأهمية</b>
+          <strong>{ticket.priority || 'عادي'}</strong>
+          {ticket.priority_reason?.trim() ? <p>{ticket.priority_reason.trim()}</p> : null}
+        </article>
+        <article>
+          <b>العطل</b>
+          <strong>{ticket.fault_type?.trim() || 'غير محدد'}</strong>
+        </article>
+        <article>
+          <b>القسم</b>
+          <strong>{(ticket.affected_department || ticket.department || '').trim() || 'غير محدد'}</strong>
+        </article>
+      </section>
+      {(ticket.is_outage || ticket.is_private || delayed) && (
+        <div className="ticket-facts">
+          {ticket.is_outage && <Chip label="النوع" value="بلاغ قسم" tone="warn" />}
+          {ticket.is_private && <Chip label="الخصوصية" value="خاص (لا يطّلع عليه رئيس القسم)" />}
+          {delayed && <Chip label="تنبيه" value="مضى عليه أكثر من يوم دون أن يستلمه فني" tone="danger" />}
+        </div>
       )}
       {ticket.reopen_reason?.trim() && (
         <p className="ticket-priority-reason" dir="rtl">
@@ -120,9 +129,24 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
         onChanged={onOutageChanged || (async () => {})}
         showStaffSummary={actor === 'technician' || actor === 'admin'}
       />
-      {ticket.resolution && <p style={{ margin: 0, fontSize: '13px' }}><b>{ticket.status === 'منجزة' || ticket.status === 'مغلقة' ? 'الحل:' : 'الحل السابق (قبل إعادة الفتح):'}</b> {ticket.resolution}</p>}
-      {ticket.cancel_reason && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب الإلغاء:</b> {ticket.cancel_reason}</p>}
-      {ticket.rating_reason && (actor === 'admin' || (actor === 'technician' && showRating)) && <p style={{ margin: 0, fontSize: '13px' }}><b>سبب التقييم:</b> {ticket.rating_reason}</p>}
+      {ticket.resolution?.trim() && (
+        <section className="ticket-statement is-resolution">
+          <h4>{ticket.status === 'منجزة' || ticket.status === 'مغلقة' ? 'الحل' : 'الحل السابق'}</h4>
+          <p>{ticket.resolution.trim()}</p>
+        </section>
+      )}
+      {ticket.cancel_reason?.trim() && (
+        <section className="ticket-statement is-cancel">
+          <h4>سبب الإلغاء</h4>
+          <p>{ticket.cancel_reason.trim()}</p>
+        </section>
+      )}
+      {ticket.rating_reason?.trim() && (actor !== 'technician' || showRating) && (
+        <section className="ticket-statement is-rating">
+          <h4>سبب التقييم</h4>
+          <p>{ticket.rating_reason.trim()}</p>
+        </section>
+      )}
 
       {owner && ticket.status === 'مفتوحة' && unassigned && (
         <Box title="إلغاء البلاغ">

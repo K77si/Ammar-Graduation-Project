@@ -1926,11 +1926,110 @@ details.fold[open] > summary::after {
   flex-wrap: wrap;
   gap: 6px;
   margin: 0;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 12px;
+}
+
+.ticket-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ticket-detail-grid article {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.ticket-detail-grid b {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ticket-detail-grid strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.ticket-detail-grid p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.ticket-detail-grid article.is-urgent {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.ticket-detail-grid article.is-urgent strong {
+  color: #dc2626;
+}
+
+.ticket-statement {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--field);
+}
+
+.ticket-statement h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ticket-statement p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ticket-statement.is-resolution {
+  border-color: rgba(5, 150, 105, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.ticket-statement.is-resolution h4 {
+  color: #047857;
+}
+
+.ticket-statement.is-rating {
+  border-color: rgba(124, 58, 237, 0.28);
+  background: rgba(124, 58, 237, 0.06);
+}
+
+.ticket-statement.is-rating h4 {
+  color: var(--accent);
+}
+
+.ticket-statement.is-cancel {
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.ticket-statement.is-cancel h4 {
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .ticket-detail-grid { grid-template-columns: 1fr; }
 }
 
 .ticket-problem-block {
