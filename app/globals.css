@@ -3192,7 +3192,8 @@ details.fold[open] > summary::after {
   align-items: center;
   text-align: center;
   gap: 6px;
-  padding: 12px 12px 0;
+  padding: 8px 12px 0;
+  flex-shrink: 0;
 }
 
 .ai-chat-hello {
@@ -3209,6 +3210,130 @@ details.fold[open] > summary::after {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.7;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread {
+  padding: 52px 18px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #c4b5fd #f5f5f4;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread::-webkit-scrollbar {
+  width: 7px;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 999px;
+  border: 2px solid #fafaf9;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread::-webkit-scrollbar-thumb:hover {
+  background: #a78bfa;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts,
+.ai-gemini.ai-chat[data-persona='user']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts,
+.ai-gemini.ai-chat[data-persona='department_head']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts,
+.ai-gemini.ai-chat[data-persona='technician']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts,
+.ai-gemini.ai-chat[data-persona='admin']:not(.ai-gemini-compact) .ai-thread > .ai-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-block: 0 12px;
+  width: 100%;
+  max-width: 540px;
+  align-self: center;
+  overflow: visible;
+  grid-template-columns: unset;
+}
+
+.ai-gemini.ai-chat[data-persona='department_head']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-group,
+.ai-gemini.ai-chat[data-persona='technician']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-group {
+  height: auto;
+}
+
+.ai-chat .ai-gemini-group {
+  background: #fff;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+  padding: 14px 16px 16px;
+  gap: 8px;
+  min-width: 0;
+  box-shadow:
+    rgba(14, 63, 126, 0.04) 0px 0px 0px 1px,
+    rgba(42, 51, 69, 0.03) 0px 2px 4px -2px;
+}
+
+.ai-chat .ai-gemini-group-label {
+  color: #4c1d95;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ai-chat .ai-gemini-hint {
+  color: #78716c;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts,
+.ai-gemini.ai-chat[data-persona='department_head']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts,
+.ai-gemini.ai-chat[data-persona='technician']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  flex: none;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts button,
+.ai-gemini.ai-chat[data-persona='department_head']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts button,
+.ai-gemini.ai-chat[data-persona='technician']:not(.ai-gemini-compact) .ai-shortcuts .ai-gemini-prompts button {
+  width: auto;
+  max-width: 100%;
+  border-radius: 999px;
+  text-align: center;
+  white-space: normal;
+}
+
+.ai-chat .ai-dock {
+  border-top: 1px solid #e7e5e4;
+  padding: 10px 8px 0;
+  margin-inline: 4px;
+}
+
+.ai-chat .ai-dock-groups {
+  max-height: 132px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c4b5fd transparent;
+  padding-inline-end: 4px;
+}
+
+.ai-chat .ai-dock-groups::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ai-chat .ai-dock-groups::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 999px;
+}
+
+.ai-chat .ai-dock-groups::-webkit-scrollbar-thumb:hover {
+  background: #a78bfa;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-dock-chips.ai-gemini-prompts {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .ai-chat .ai-thread > .ai-shortcuts {
@@ -3237,7 +3362,7 @@ details.fold[open] > summary::after {
 
 .ai-chat .ai-gemini-bar:focus-within {
   box-shadow:
-    0 0 0 2px #e7e5e4,
+    0 0 0 2px rgba(109, 40, 217, 0.22),
     rgba(14, 63, 126, 0.06) 0px 12px 12px -6px;
 }
 
@@ -3305,22 +3430,37 @@ details.fold[open] > summary::after {
 }
 
 .ai-chat .ai-pending,
-.ai-chat .ai-gemini-meta,
-.ai-chat .ai-gemini-hint,
-.ai-chat .ai-gemini-group-label {
+.ai-chat .ai-gemini-meta {
   color: #a8a29e;
 }
 
+.ai-chat .ai-gemini-meta {
+  padding-inline: 12px;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-gemini-prompts button,
 .ai-chat .ai-gemini-prompts button {
-  background: #fff;
+  background: #fafaf9;
   color: #44403c;
+  border: 1px solid #e7e5e4;
+}
+
+.ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-gemini-prompts button:hover:not(:disabled),
+.ai-chat .ai-gemini-prompts button:hover:not(:disabled) {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #fff;
+}
+
+.ai-chat .ai-box-reply,
+.ai-chat .ai-thread-a .ai-picker input,
+.ai-chat .ai-thread-a .ai-picker-list button {
   border-color: #e7e5e4;
 }
 
-.ai-chat .ai-gemini-prompts button:hover:not(:disabled) {
-  background: #4c1d95;
-  border-color: #4c1d95;
-  color: #fff;
+.ai-chat .ai-thread-a .ai-picker-list button:hover:not(:disabled) {
+  border-color: #a78bfa;
+  background: #f5f3ff;
 }
 
 .sanad-orb {
