@@ -4101,6 +4101,67 @@ table.ticket-cards {
   cursor: pointer;
 }
 
+.user-select-col {
+  width: 42px;
+  text-align: center;
+}
+
+.user-select {
+  width: 18px;
+  height: 18px;
+  accent-color: #7c3aed;
+  cursor: pointer;
+}
+
+.user-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.user-bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border);
+  background: var(--field);
+  border-radius: 12px;
+}
+
+.user-bulk b {
+  font-size: 14px;
+}
+
+.user-bulk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-bulk-move,
+.user-bulk-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+}
+
+.user-bulk-move {
+  background: #7c3aed;
+}
+
+.user-bulk-delete {
+  background: #ef4444;
+}
+
 .empty-state {
   padding: 2rem;
   text-align: center;

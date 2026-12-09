@@ -41,12 +41,25 @@ export async function PATCH(request: Request) {
     ownerUsername?: string
     ownerPassword?: string
     permissions?: string[]
+    moveDepartment?: string
   } | null
   const userId = body?.userId || ''
   const password = body?.password || ''
   if (!userId) return Response.json({ error: 'المستخدم غير محدد.' }, { status: 400 })
 
   const admin = serviceClient()
+  if (body?.moveDepartment && !password && body.role !== 'admin') {
+    if (!canManage(actor, 'users')) return Response.json({ error: 'ليست لديك صلاحية المستخدمين.' }, { status: 403 })
+    const { data: current } = await admin.from('profiles').select('full_name, role, is_owner').eq('id', userId).maybeSingle()
+    if (!current) return Response.json({ error: 'المستخدم غير موجود.' }, { status: 404 })
+    if (isOwner(current)) return Response.json({ error: 'لا يمكن نقل حساب المالك.' }, { status: 400 })
+    const checked = storedDepartment(current.role, body.moveDepartment)
+    if ('error' in checked) return Response.json({ error: checked.error }, { status: 400 })
+    const saved = await admin.from('profiles').update({ department: checked.department }).eq('id', userId)
+    if (saved.error) return Response.json({ error: saved.error.message }, { status: 400 })
+    const auditWarning = await writeAudit(actor.id, 'نقل حساب', current.full_name || 'مستخدم', `إلى ${checked.department}`, { source: 'يدوي', targetId: userId })
+    return Response.json({ ok: true, department: checked.department, auditWarning })
+  }
   let normalizedDepartment = ''
   if (body?.role || body?.department) {
     const { data: current } = await admin.from('profiles').select('role, department').eq('id', userId).maybeSingle()

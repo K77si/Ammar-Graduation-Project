@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Activity, AlertTriangle, ArrowDownLeft, Bot, Check, ChevronDown, CircleHelp, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
+  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
 } from 'lucide-react'
 import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
@@ -132,6 +132,11 @@ export default function Page() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pendingDelete, setPendingDelete] = useState<UserProfile | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+  const [moveIds, setMoveIds] = useState<string[]>([])
+  const [moveDepartment, setMoveDepartment] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
   const showToast = (text: string, tone: 'ok' | 'error' = 'ok') => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
     setToast({ text, tone })
@@ -725,7 +730,74 @@ export default function Page() {
     setPendingDelete(null)
     if (!response.ok) { showToast(result.error === LOGIN_REQUIRED ? SESSION_ENDED : (result.error || 'تعذّر حذف المستخدم.'), 'error'); return }
     showToast(result.auditWarning ? `تم حذف الحساب. ${result.auditWarning}` : 'تم حذف الحساب نهائياً.')
+    setSelectedUserIds((current) => current.filter((item) => item !== id))
     fetchAllData(); setActiveDropdown(null)
+  }
+
+  const toggleUser = (id: string) => {
+    setSelectedUserIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  }
+
+  const toggleVisibleUsers = () => {
+    setSelectedUserIds((current) => allVisibleSelected ? current.filter((id) => !visibleIds.includes(id)) : [...new Set([...current, ...visibleIds])])
+  }
+
+  const openMove = (ids: string[]) => {
+    const next = ids.filter((id) => users.some((person) => person.id === id && !person.is_owner))
+    if (!next.length) { showToast('لا يمكن نقل حساب المالك.', 'error'); return }
+    setMoveIds(next)
+    setMoveDepartment('')
+    setBulkDeleteOpen(false)
+    setActiveDropdown(null)
+  }
+
+  const deleteSelected = async () => {
+    const targets = selectedPeople.filter((person) => person.id !== adminId)
+    const skippedSelf = selectedPeople.some((person) => person.id === adminId)
+    if (!targets.length) {
+      setBulkDeleteOpen(false)
+      showToast(skippedSelf ? 'لا يمكن حذف حسابك الحالي.' : 'اختر حسابات للحذف.', 'error')
+      return
+    }
+    setBulkBusy(true)
+    const failedIds: string[] = []
+    const failedNames: string[] = []
+    let warning = ''
+    for (const person of targets) {
+      const response = await authFetch('/api/users', 'DELETE', JSON.stringify({ userId: person.id }))
+      const result = await response.json().catch(() => ({ error: 'تعذر حذف المستخدم.' }))
+      if (!response.ok) { failedIds.push(person.id); failedNames.push(person.full_name || 'مستخدم') }
+      else if (!warning && result.auditWarning) warning = String(result.auditWarning)
+    }
+    setBulkBusy(false)
+    setBulkDeleteOpen(false)
+    setSelectedUserIds(failedIds)
+    fetchAllData()
+    const removed = targets.length - failedIds.length
+    if (!removed) { showToast(failedNames.length ? `تعذّر حذف: ${failedNames.slice(0, 3).join('، ')}` : 'تعذّر الحذف.', 'error'); return }
+    const extra = [failedNames.length ? `تعذّر حذف ${failedNames.length}.` : '', skippedSelf ? 'بقي حسابك الحالي.' : '', warning].filter(Boolean).join(' ')
+    showToast(extra ? `تم حذف ${removed} حساب. ${extra}` : `تم حذف ${removed} حساب نهائياً.`)
+  }
+
+  const moveSelected = async () => {
+    if (!moveDepartment) { showToast('اختر القسم أولاً.', 'error'); return }
+    setBulkBusy(true)
+    const failed: string[] = []
+    let moved = 0
+    for (const person of movePeople) {
+      const response = await authFetch('/api/users', 'PATCH', JSON.stringify({ userId: person.id, moveDepartment }))
+      const result = await response.json().catch(() => ({ error: 'تعذر نقل المستخدم.' }))
+      if (!response.ok) failed.push(`${person.full_name || 'مستخدم'}${result.error ? `: ${result.error}` : ''}`)
+      else moved += 1
+    }
+    setBulkBusy(false)
+    setMoveIds([])
+    setMoveDepartment('')
+    setSelectedUserIds([])
+    fetchAllData()
+    const destination = departmentLabel(moveDepartment)
+    if (!moved) { showToast(failed[0] || 'تعذّر النقل.', 'error'); return }
+    showToast(failed.length ? `تم نقل ${moved} حساب إلى ${destination}. تعذّر نقل: ${failed.slice(0, 2).join('، ')}` : `تم نقل ${moved} حساب إلى ${destination}.`)
   }
 
   const openAdminTicket = async (ticket: TicketData) => {
@@ -797,6 +869,13 @@ export default function Page() {
       return matchDept && matchSearch
     })
     }, [users, department, query, activeTab, approvedOnly])
+
+  const selectableUsers = filtered.filter((person) => !person.is_owner)
+  const selectedPeople = selectableUsers.filter((person) => selectedUserIds.includes(person.id))
+  const movePeople = users.filter((person) => moveIds.includes(person.id) && !person.is_owner)
+  const moveChoices = [...new Set(departmentList.map((item) => departmentLabel(item)).filter((item) => item && item !== 'غير محدد'))]
+  const visibleIds = selectableUsers.map((person) => person.id)
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedUserIds.includes(id))
 
   const filteredTickets = useMemo(() => {
     const term = normalizeDigits(ticketQuery).trim().toLowerCase()
@@ -1157,6 +1236,15 @@ export default function Page() {
                   <button key={item} onClick={() => setDepartment(item)} className={department === item ? 'tab-active' : ''}>{item}</button>
                 ))}
               </div>
+              {activeTab === 'المستخدمون' && selectedPeople.length > 0 && (
+                <div className="user-bulk">
+                  <b>المحدد: {selectedPeople.length}</b>
+                  <div className="user-bulk-actions">
+                    {allowed('users') && <button type="button" className="user-bulk-move" onClick={() => openMove(selectedPeople.map((person) => person.id))}><ArrowRightLeft size={15} /> نقل إلى قسم</button>}
+                    {allowed('delete_users') && <button type="button" className="user-bulk-delete" onClick={() => setBulkDeleteOpen(true)}><Trash2 size={15} /> حذف المحدد</button>}
+                  </div>
+                </div>
+              )}
               <div className="table-scroll">
                 {loading ? (
                   <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
@@ -1164,6 +1252,11 @@ export default function Page() {
                   <table>
                     <thead>
                       <tr>
+                        {activeTab === 'المستخدمون' && (
+                          <th className="user-select-col">
+                            <input className="user-select" type="checkbox" aria-label="تحديد الحسابات الظاهرة" checked={allVisibleSelected} onChange={toggleVisibleUsers} disabled={!visibleIds.length} />
+                          </th>
+                        )}
                         <th>المستخدم</th>
                         <th>القسم</th>
                         <th>الدور</th>
@@ -1178,6 +1271,11 @@ export default function Page() {
                         const roleName = roleLabel(person.role)
                         return (
                           <tr key={person.id} style={{ position: 'relative' }}>
+                            {activeTab === 'المستخدمون' && (
+                              <td className="user-select-col">
+                                <input className="user-select" type="checkbox" aria-label={`تحديد ${person.full_name}`} checked={selectedUserIds.includes(person.id)} disabled={person.is_owner} title={person.is_owner ? 'لا يمكن تحديد حساب المالك' : 'تحديد الحساب'} onChange={() => toggleUser(person.id)} />
+                              </td>
+                            )}
                             <td>
                               <div className="person">
                                 <div className="avatar violet">{person.full_name ? person.full_name.slice(0, 2) : 'م'}</div>
@@ -1201,6 +1299,9 @@ export default function Page() {
                                 <div style={{ position: 'absolute', left: '20px', top: '40px', background: 'var(--surface)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', zIndex: 50, padding: '4px', minWidth: '150px', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
                                   {allowed('users') && <button onClick={() => openEditModal(person)} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
                                     <Edit3 size={14} /> تعديل البيانات
+                                  </button>}
+                                  {allowed('users') && <button onClick={() => openMove([person.id])} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                    <ArrowRightLeft size={14} /> نقل إلى قسم
                                   </button>}
                                   {allowed('delete_users') && <button onClick={() => { setPendingDelete(person); setActiveDropdown(null) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
                                     <Trash2 size={14} /> حذف الحساب
@@ -1610,6 +1711,43 @@ export default function Page() {
             {editUserId && <div style={{ marginTop: '1rem' }}><AccountLog supabase={supabase} userId={editUserId} /></div>}
             </>
             )}
+          </div>
+        </div>
+      )}
+      {bulkDeleteOpen && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkBusy) setBulkDeleteOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: 'var(--text)' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={18} color="#ef4444" /> حذف الحسابات</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>سيتم حذف {selectedPeople.filter((person) => person.id !== adminId).length} حساب نهائياً، ولن يتمكن أصحابها من الدخول. لا يمكن التراجع. هل تريد الحذف؟</p>
+            <ul style={{ margin: '0 0 1.25rem', padding: '0 1.1rem 0 0', fontSize: '13px', lineHeight: 1.7, maxHeight: '160px', overflow: 'auto' }}>
+              {selectedPeople.filter((person) => person.id !== adminId).slice(0, 8).map((person) => <li key={person.id}>{person.full_name}</li>)}
+              {selectedPeople.filter((person) => person.id !== adminId).length > 8 && <li>وغيرها {selectedPeople.filter((person) => person.id !== adminId).length - 8}</li>}
+            </ul>
+            {selectedPeople.some((person) => person.id === adminId) && <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#b45309' }}>حسابك الحالي لن يُحذف.</p>}
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" disabled={bulkBusy} onClick={() => setBulkDeleteOpen(false)} style={{ background: 'transparent', color: 'inherit', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '9px 16px', cursor: 'pointer' }}>لا</button>
+              <button type="button" disabled={bulkBusy || !selectedPeople.some((person) => person.id !== adminId)} onClick={() => void deleteSelected()} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 16px', fontWeight: 700, cursor: 'pointer', opacity: bulkBusy ? 0.6 : 1 }}>{bulkBusy ? 'جاري الحذف...' : 'نعم'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {movePeople.length > 0 && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkBusy) { setMoveIds([]); setMoveDepartment('') } }} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: 'var(--text)' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><ArrowRightLeft size={18} color="#7c3aed" /> نقل إلى قسم</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>{movePeople.length === 1 ? `نقل «${movePeople[0].full_name}» إلى قسم آخر.` : `نقل ${movePeople.length} حسابات إلى قسم واحد.`}</p>
+            <label htmlFor="move-department" style={{ display: 'block', fontSize: '13px', marginBottom: '6px' }}>القسم الجديد</label>
+            <select id="move-department" value={moveDepartment} onChange={(event) => setMoveDepartment(event.target.value)} style={{ width: '100%', background: 'var(--field)', border: '1px solid var(--field-border)', borderRadius: '8px', padding: '10px', color: 'var(--text)', outline: 'none', marginBottom: '12px' }}>
+              <option value="">اختر القسم</option>
+              {moveChoices.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            {moveDepartment && movePeople.some((person) => 'error' in storedDepartment(person.role, moveDepartment)) && (
+              <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#b45309' }}>فني الدعم يبقى في قسم الدعم التقني، ولن يُنقل إلى قسم آخر.</p>
+            )}
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" disabled={bulkBusy} onClick={() => { setMoveIds([]); setMoveDepartment('') }} style={{ background: 'transparent', color: 'inherit', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '9px 16px', cursor: 'pointer' }}>لا</button>
+              <button type="button" disabled={bulkBusy || !moveDepartment || movePeople.every((person) => 'error' in storedDepartment(person.role, moveDepartment))} onClick={() => void moveSelected()} style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 16px', fontWeight: 700, cursor: 'pointer', opacity: bulkBusy ? 0.6 : 1 }}>{bulkBusy ? 'جاري النقل...' : 'نعم'}</button>
+            </div>
           </div>
         </div>
       )}
