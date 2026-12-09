@@ -1,7 +1,7 @@
 import { ticketStatusPresentation } from '@/lib/display'
 
 const TONES: Record<string, { color: string; background: string }> = {
-  'معاد فتحه': { color: '#c2410c', background: 'rgba(234, 88, 12, 0.14)' },
+  'معاد فتحه': { color: '#d97706', background: 'rgba(245, 158, 11, 0.12)' },
   'مفتوحة': { color: '#d97706', background: 'rgba(245, 158, 11, 0.12)' },
   'قيد المعالجة': { color: '#2563eb', background: 'rgba(59, 130, 246, 0.12)' },
   'بانتظار الموظف': { color: '#9333ea', background: 'rgba(168, 85, 247, 0.12)' },

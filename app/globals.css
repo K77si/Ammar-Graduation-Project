@@ -749,15 +749,14 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   margin: 0;
   font-weight: 800;
   font-size: 0.82rem;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  line-height: 1.55;
+  display: block;
+  max-height: 3.1em;
   overflow: hidden;
-  text-overflow: ellipsis;
   direction: rtl;
   unicode-bidi: isolate;
-  text-align: right;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .tech-queue-tags {
@@ -2244,11 +2243,20 @@ details.fold[open] > summary::after {
   margin-bottom: 6px;
 }
 
-.tech-sheet-head h3 {
+.tech-sheet-head > div,
+.modal-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tech-sheet-head h3,
+.modal-head h3 {
   margin: 0;
   font-size: 20px;
   font-weight: 900;
-  line-height: 1.5;
+  line-height: 1.6;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .tech-sheet-rate {

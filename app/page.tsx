@@ -1053,6 +1053,7 @@ export default function Page() {
                               <th>رقم البلاغ</th>
                               <th>المشكلة</th>
                               <th>القسم</th>
+                              <th>الحالة</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1067,6 +1068,7 @@ export default function Page() {
                                     {ticket.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">تعطل قسم</span>}
                                   </td>
                                   <td>{dept}</td>
+                                  <td className="tech-queue-pill-cell"><StatusBadge status={ticket.status} reopenReason={ticket.reopen_reason} /></td>
                                 </tr>
                               )
                             })}

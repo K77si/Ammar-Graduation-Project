@@ -157,6 +157,7 @@ export function roleLabel(role?: string | null) {
 
 const STATUS_LABELS: Record<string, string> = {
   'مفتوحة': 'مفتوح',
+  'معاد فتحه': 'معاد فتحه',
   'قيد المعالجة': 'قيد المعالجة',
   'بانتظار الموظف': 'بانتظار رد الموظف',
   'منجزة': 'منجز',
