@@ -1686,6 +1686,38 @@ details.fold > summary::marker {
   line-height: 1.7;
 }
 
+.ticket-field {
+  position: relative;
+  min-width: 0;
+}
+
+.ticket-field input {
+  width: 100%;
+}
+
+.ticket-compose-problem textarea.is-missing,
+.ticket-compose-input.is-missing,
+.ticket-field.is-missing input {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+.ticket-field.is-missing::after {
+  content: "*";
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 12px;
+  color: #dc2626;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ticket-compose-hint.is-missing {
+  color: #dc2626;
+}
+
 .ticket-compose-tip {
   margin-top: 10px;
   background: rgba(16, 185, 129, 0.08);

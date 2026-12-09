@@ -151,6 +151,10 @@ export default function EmployeePage() {
   const [siteFloor, setSiteFloor] = useState('')
   const [deviceNumber, setDeviceNumber] = useState('')
   const [ratingReason, setRatingReason] = useState('')
+  const [pickedRating, setPickedRating] = useState(0)
+  const [hoverRating, setHoverRating] = useState(0)
+  const [confirmRating, setConfirmRating] = useState(false)
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
   const [actionMsg, setActionMsg] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
@@ -398,22 +402,14 @@ export default function EmployeePage() {
     setErrorMsg('')
 
     const urgent = !outageMode && priority === 'عاجل'
-    if (title.trim().length < 5) {
-      setErrorMsg('اكتب وصفاً للمشكلة لا يقل عن 5 أحرف.')
+    const missingLocation = !outageMode && (!siteBuilding.trim() || !siteFloor.trim() || !sitePlace.trim())
+    if (title.trim().length < 5 || (urgent && priorityReason.trim().length < 3) || missingLocation) {
+      setSubmitAttempted(true)
       setSubmitting(false)
+      if (title.trim().length < 5) setErrorMsg('اكتب وصفاً للمشكلة لا يقل عن 5 أحرف.')
+      else if (urgent && priorityReason.trim().length < 3) setErrorMsg('اذكر سبب توقف العمل في البلاغ العاجل.')
+      else setErrorMsg('المبنى والدور والمكان حقول إلزامية.')
       return
-    }
-    if (urgent && priorityReason.trim().length < 3) {
-      setErrorMsg('اذكر سبب توقف العمل في البلاغ العاجل.')
-      setSubmitting(false)
-      return
-    }
-    if (!outageMode) {
-      if (!siteBuilding.trim() || !siteFloor.trim() || !sitePlace.trim()) {
-        setErrorMsg('المبنى والدور والمكان حقول إلزامية.')
-        setSubmitting(false)
-        return
-      }
     }
     if (!outageMode) {
       const dept = headDepartment || headDeptRef.current
@@ -484,6 +480,9 @@ export default function EmployeePage() {
   const openTicket = async (ticket: TicketItem) => {
     setReplyError('')
     setRatingMsg('')
+    setPickedRating(0)
+    setHoverRating(0)
+    setConfirmRating(false)
     setReplyText('')
     setActionMsg('')
     if (selectedTicket?.id !== ticket.id) {
@@ -567,6 +566,7 @@ export default function EmployeePage() {
     setSiteFloor('')
     setDeviceNumber('')
     setErrorMsg('')
+    setSubmitAttempted(false)
   }
 
   const openNewTicket = (outage: boolean, seedTitle = '', seedFault = '') => {
@@ -652,10 +652,13 @@ export default function EmployeePage() {
     outageMode ? [] : quickTips(title, faultType, faqs)
   ), [title, faultType, faqs, outageMode])
   const locationComplete = outageMode || (siteBuilding.trim().length > 0 && siteFloor.trim().length > 0 && sitePlace.trim().length > 0)
-  const canSubmitTicket = title.trim().length >= 5
-    && (outageMode || priority !== 'عاجل' || priorityReason.trim().length >= 3)
-    && locationComplete
   const canReply = Boolean(selectedTicket && selectedTicket.user_id === userId && selectedTicket.status !== 'مغلقة' && selectedTicket.status !== 'ملغاة')
+  const missingProblem = submitAttempted && title.trim().length < 5
+  const missingUrgentReason = submitAttempted && !outageMode && priority === 'عاجل' && priorityReason.trim().length < 3
+  const missingBuilding = submitAttempted && !outageMode && !siteBuilding.trim()
+  const missingFloor = submitAttempted && !outageMode && !siteFloor.trim()
+  const missingPlace = submitAttempted && !outageMode && !sitePlace.trim()
+  const shownStars = hoverRating || pickedRating
 
   if (!entered) return <main className="employee-portal" style={{ minHeight: '100vh' }} aria-busy="true" />
 
@@ -977,7 +980,7 @@ export default function EmployeePage() {
             {/* التقييم */}
             {selectedTicket.user_id === userId && (selectedTicket.status === 'مغلقة' || selectedTicket.status === 'منجزة') && (
               <div style={{ background: 'var(--field)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
-                <h4 style={{ fontSize: '14px', marginBottom: '6px', color: '#10b981' }}>{selectedTicket.rating ? `تقييمك ${selectedTicket.rating}/5` : 'قيّم الخدمة'}</h4>
+                <h4 style={{ fontSize: '14px', marginBottom: '6px', color: '#10b981' }}>{selectedTicket.rating ? `تقييمك ${selectedTicket.rating} من 5` : 'قيّم الخدمة'}</h4>
                 {selectedTicket.rating ? (
                   <>
                     <p style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '12px' }}>تم حفظ التقييم، ولا يمكن تغييره.</p>
@@ -990,18 +993,39 @@ export default function EmployeePage() {
                   </>
                 ) : (
                   <>
-                    <p style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '12px' }}>اكتب سبب التقييم، ثم اختر عدد النجوم. يُحفظ مرة واحدة.</p>
+                    <p style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '12px' }}>اكتب السبب، مرّر على النجمة لترى عددها، ثم احفظ. التقييم مرة واحدة.</p>
                     <input aria-label="سبب التقييم" value={ratingReason} onChange={(event) => setRatingReason(event.target.value)} placeholder="سبب التقييم" style={{ width: '100%', marginBottom: '10px', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '8px', padding: '8px', color: 'var(--text)' }} />
-                    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }} onMouseLeave={() => setHoverRating(0)}>
                       {[1, 2, 3, 4, 5].map((star) => (
-                        <button key={star} type="button" aria-label={`تقييم ${star} من 5`} onClick={() => handleRateTicket(star)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#94a3b8' }}>
-                          <Star size={24} />
+                        <button key={star} type="button" aria-label={`تقييم ${star} من 5`} aria-pressed={pickedRating === star} onMouseEnter={() => setHoverRating(star)} onClick={() => setPickedRating(star)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: shownStars >= star ? '#f59e0b' : '#94a3b8' }}>
+                          <Star size={28} fill={shownStars >= star ? '#f59e0b' : 'none'} />
                         </button>
                       ))}
                     </div>
+                    <p style={{ fontSize: '13px', fontWeight: 800, margin: '8px 0 0', color: shownStars ? '#b45309' : '#94a3b8' }}>
+                      {hoverRating ? `${hoverRating} من 5` : pickedRating ? `اخترت ${pickedRating} من 5` : 'مرّر المؤشر على النجمة'}
+                    </p>
+                    <button type="button" onClick={() => {
+                      if (ratingReason.trim().length < 2) { setRatingMsg('اكتب سبب التقييم.'); return }
+                      if (!pickedRating) { setRatingMsg('اختر عدد النجوم.'); return }
+                      setRatingMsg('')
+                      setConfirmRating(true)
+                    }} style={{ marginTop: '12px', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '10px', padding: '10px 16px', fontWeight: 800, cursor: 'pointer' }}>حفظ التقييم</button>
                   </>
                 )}
                 {ratingMsg && <p style={{ fontSize: '12px', margin: '10px 0 0', color: ratingMsg.startsWith('تم حفظ') ? '#10b981' : '#ef4444' }}>{ratingMsg}</p>}
+                {confirmRating && (
+                  <div className="modal-backdrop" role="presentation" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
+                    <div role="alertdialog" aria-modal="true" aria-labelledby="rate-confirm-title" style={{ width: 'min(420px, 100%)', background: 'var(--surface)', color: 'var(--text)', borderRadius: '16px', padding: '20px', textAlign: 'right' }}>
+                      <h3 id="rate-confirm-title" style={{ margin: '0 0 8px', fontSize: '18px' }}>هل أنت متأكد من حفظ التقييم؟</h3>
+                      <p style={{ margin: '0 0 16px', lineHeight: 1.7 }}>التقييم {pickedRating} من 5. لا يمكن إعادة التقييم إذا ضغطت نعم.</p>
+                      <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                        <button type="button" onClick={() => setConfirmRating(false)} style={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: '10px', padding: '8px 14px', cursor: 'pointer', color: 'inherit' }}>لا</button>
+                        <button type="button" onClick={() => { setConfirmRating(false); handleRateTicket(pickedRating) }} style={{ background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '10px', padding: '8px 14px', fontWeight: 800, cursor: 'pointer' }}>نعم</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1049,7 +1073,7 @@ export default function EmployeePage() {
               </fieldset>
               <div className="ticket-compose-problem">
                 <label htmlFor="new-ticket-problem">{outageMode ? 'ما العطل الذي أصاب القسم؟' : 'وصف المشكلة'}</label>
-                <textarea id="new-ticket-problem" required rows={4} value={title} onChange={(e) => describeProblem(e.target.value)} placeholder={outageMode ? 'مثال: انقطاع الشبكة في الدور الثاني بالكامل' : 'اكتب تفاصيل المشكلة التقنية...'} />
+                <textarea id="new-ticket-problem" rows={4} className={missingProblem ? 'is-missing' : ''} aria-invalid={missingProblem} value={title} onChange={(e) => describeProblem(e.target.value)} placeholder={outageMode ? 'مثال: انقطاع الشبكة في الدور الثاني بالكامل' : 'اكتب تفاصيل المشكلة التقنية...'} />
                 {matchedFaqs.length > 0 && (
                   <div className="ticket-compose-tip" role="status">
                     <b>جرّب هذا قبل الإرسال:</b>
@@ -1067,17 +1091,17 @@ export default function EmployeePage() {
                   <p>يحدّد سند الأهمية من وصف المشكلة. يُصنَّف البلاغ عاجلاً إذا كان العمل متوقفاً، وعادياً إذا كان العمل مستمراً.</p>
                 </div>
               )}
-              {(outageMode || priority === 'عاجل') && <input className="ticket-compose-input" value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
+              {(outageMode || priority === 'عاجل') && <input className={`ticket-compose-input${missingUrgentReason ? ' is-missing' : ''}`} aria-invalid={missingUrgentReason} value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
               <details className="fold ticket-compose-fold" open={!outageMode}>
                 <summary>{outageMode ? 'المبنى والدور والمكان والمرفقات (اختياري)' : 'المبنى والدور والمكان (إلزامي) · رقم الجهاز والمرفقات (اختياري)'}</summary>
                 <div className="ticket-compose-extra">
                   <div>
-                    <input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى *" aria-label="المبنى" required={!outageMode} />
-                    <input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور *" aria-label="الدور" required={!outageMode} />
-                    <input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان *" aria-label="المكان" required={!outageMode} />
+                    <span className={`ticket-field${missingBuilding ? ' is-missing' : ''}`}><input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى *" aria-label="المبنى" aria-invalid={missingBuilding} /></span>
+                    <span className={`ticket-field${missingFloor ? ' is-missing' : ''}`}><input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور *" aria-label="الدور" aria-invalid={missingFloor} /></span>
+                    <span className={`ticket-field${missingPlace ? ' is-missing' : ''}`}><input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان *" aria-label="المكان" aria-invalid={missingPlace} /></span>
                     {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
-                  {!outageMode && !locationComplete && <p className="ticket-compose-hint" role="status">المبنى والدور والمكان حقول إلزامية قبل الإرسال.</p>}
+                  {!outageMode && submitAttempted && !locationComplete && <p className="ticket-compose-hint is-missing" role="alert">المبنى والدور والمكان حقول إلزامية.</p>}
                   <label className="ticket-compose-file">
                     <span>إرفاق ملفات</span>
                     <small>{ticketFiles.length ? ticketFiles.map((file) => file.name).join('، ') : 'صورة أو PDF، حتى 3 ملفات، أقل من 5 ميغابايت لكل ملف'}</small>
@@ -1095,7 +1119,7 @@ export default function EmployeePage() {
                 </div>
               </details>
               <div className="ticket-compose-foot">
-                <button type="submit" disabled={submitting || !canSubmitTicket}>
+                <button type="submit" disabled={submitting}>
                   {submitting ? 'جاري الإرسال...' : 'إرسال البلاغ'}
                 </button>
               </div>
