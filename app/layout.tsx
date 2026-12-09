@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cairo, Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,10 +12,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const cairo = Cairo({
-  variable: "--font-cairo",
+const plex = IBM_Plex_Sans_Arabic({
+  variable: "--font-plex",
   subsets: ["arabic", "latin"],
-  weight: ["400", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -28,10 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ar"
       dir="rtl"
-      className={`${geistSans.variable} ${geistMono.variable} ${cairo.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${plex.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className={`${cairo.className} min-h-full flex flex-col`}>
+      <body className={`${plex.className} min-h-full flex flex-col`}>
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('sanad-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}" }} />
         {children}
       </body>

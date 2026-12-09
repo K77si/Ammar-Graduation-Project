@@ -42,7 +42,10 @@
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: var(--font-cairo), system-ui, sans-serif;
+  font-family: var(--font-plex), "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
   margin: 0;
 }
 
@@ -108,20 +111,25 @@ html.dark body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-weight: 800;
+  gap: 11px;
+  font-weight: 700;
 }
 
 .brand strong {
   display: block;
-  font-size: 1.05rem;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
 .brand small {
   display: block;
+  margin-top: 1px;
   color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .brand-mark {
@@ -195,8 +203,9 @@ html.dark body {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-weight: 700;
-  font-size: 0.8rem;
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
   cursor: pointer;
   width: 100%;
   text-align: right;
@@ -213,6 +222,10 @@ html.dark body {
 .nav-item.active {
   background: var(--accent-light);
   color: var(--accent);
+}
+
+.nav-item.active {
+  font-weight: 700;
 }
 
 .nav-item em {
@@ -1297,14 +1310,18 @@ table.employee-tickets-table--head col.employee-col-priority {
 }
 
 .page-heading h1 {
-  margin: 0.2rem 0;
-  font-size: 1.5rem;
-  font-weight: 900;
+  margin: 6px 0 2px;
+  font-size: clamp(23px, 2.1vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
 }
 
 .page-heading p {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
   color: var(--text-muted);
 }
 
@@ -4579,7 +4596,7 @@ table.ticket-cards {
 }
 
 .ticket-no {
-  font-family: var(--font-cairo), "Segoe UI", Tahoma, sans-serif;
+  font-family: var(--font-plex), "IBM Plex Sans Arabic", Tahoma, sans-serif;
   font-weight: 800;
   font-size: 15px;
   font-variant-numeric: tabular-nums lining-nums;
