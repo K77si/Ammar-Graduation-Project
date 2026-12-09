@@ -9,7 +9,7 @@ import { AdminOwnerGate } from '@/components/admin-owner-gate'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
-import { PriorityBadge, StatusBadge, StatusLegend } from '@/components/status-badge'
+import { PriorityBadge, StatusBadge, StatusLegend, statusTone } from '@/components/status-badge'
 import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { AccountLog } from '@/components/account-log'
@@ -1123,12 +1123,12 @@ export default function Page() {
                 <section className="panel">
                   <PanelHeader icon={<BarChart3 />} title="البلاغات حسب الحالة" action="" />
                   <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <ProgressBar label="مفتوحة" count={analyticsTickets.filter(t => t.status === 'مفتوحة').length} total={analyticsTickets.length} color="#f59e0b" />
-                    <ProgressBar label="قيد المعالجة" count={analyticsTickets.filter(t => t.status === 'قيد المعالجة').length} total={analyticsTickets.length} color="#3b82f6" />
-                    <ProgressBar label="بانتظار الموظف" count={analyticsTickets.filter(t => t.status === 'بانتظار الموظف').length} total={analyticsTickets.length} color="#a855f7" />
-                    <ProgressBar label="منجزة" count={analyticsTickets.filter(t => t.status === 'منجزة').length} total={analyticsTickets.length} color="#10b981" />
-                    <ProgressBar label="مغلقة" count={analyticsTickets.filter(t => t.status === 'مغلقة').length} total={analyticsTickets.length} color="#64748b" />
-                    <ProgressBar label="ملغاة" count={analyticsTickets.filter(t => t.status === 'ملغاة').length} total={analyticsTickets.length} color="#94a3b8" />
+                    <ProgressBar label="مفتوحة" count={analyticsTickets.filter(t => t.status === 'مفتوحة').length} total={analyticsTickets.length} color={statusTone('مفتوحة').color} />
+                    <ProgressBar label="قيد المعالجة" count={analyticsTickets.filter(t => t.status === 'قيد المعالجة').length} total={analyticsTickets.length} color={statusTone('قيد المعالجة').color} />
+                    <ProgressBar label="بانتظار الموظف" count={analyticsTickets.filter(t => t.status === 'بانتظار الموظف').length} total={analyticsTickets.length} color={statusTone('بانتظار الموظف').color} />
+                    <ProgressBar label="منجزة" count={analyticsTickets.filter(t => t.status === 'منجزة').length} total={analyticsTickets.length} color={statusTone('منجزة').color} />
+                    <ProgressBar label="مغلقة" count={analyticsTickets.filter(t => t.status === 'مغلقة').length} total={analyticsTickets.length} color={statusTone('مغلقة').color} />
+                    <ProgressBar label="ملغاة" count={analyticsTickets.filter(t => t.status === 'ملغاة').length} total={analyticsTickets.length} color={statusTone('ملغاة').color} />
                   </div>
                 </section>
               </div>

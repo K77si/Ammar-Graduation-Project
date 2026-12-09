@@ -1,13 +1,17 @@
 import { ticketStatusPresentation } from '@/lib/display'
 
 const TONES: Record<string, { color: string; background: string }> = {
-  'معاد فتحه': { color: '#d97706', background: 'rgba(245, 158, 11, 0.12)' },
-  'مفتوحة': { color: '#d97706', background: 'rgba(245, 158, 11, 0.12)' },
-  'قيد المعالجة': { color: '#2563eb', background: 'rgba(59, 130, 246, 0.12)' },
-  'بانتظار الموظف': { color: '#9333ea', background: 'rgba(168, 85, 247, 0.12)' },
-  'منجزة': { color: '#059669', background: 'rgba(16, 185, 129, 0.12)' },
-  'مغلقة': { color: '#475569', background: 'rgba(100, 116, 139, 0.14)' },
-  'ملغاة': { color: '#94a3b8', background: 'rgba(148, 163, 184, 0.14)' }
+  'معاد فتحه': { color: '#c27a16', background: '#fff4e2' },
+  'مفتوحة': { color: '#c27a16', background: '#fff4e2' },
+  'قيد المعالجة': { color: '#4274d9', background: '#edf3ff' },
+  'بانتظار الموظف': { color: '#8862c2', background: '#f3effb' },
+  'منجزة': { color: '#159a74', background: '#e8f7f1' },
+  'مغلقة': { color: '#5c6b82', background: '#eef1f6' },
+  'ملغاة': { color: '#b4545c', background: '#fdecec' }
+}
+
+export function statusTone(status?: string | null) {
+  return TONES[status || ''] || TONES['مفتوحة']
 }
 
 const LEGEND: Array<[string, string, string?]> = [
@@ -37,7 +41,7 @@ export function StatusLegend() {
 
 export function StatusBadge({ status, reopenReason }: { status?: string | null; reopenReason?: string | null }) {
   const label = ticketStatusPresentation(status, reopenReason)
-  const tone = TONES[label] || TONES[status || ''] || TONES['مفتوحة']
+  const tone = TONES[label] || statusTone(status)
   return <ToneBadge label={label} color={tone.color} background={tone.background} />
 }
 
@@ -54,7 +58,7 @@ export function PriorityBadge({ priority }: { priority?: string | null }) {
 
 function ToneBadge({ label, color, background }: { label: string; color: string; background: string }) {
   return (
-    <span className="status-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap', color, background }}>
+    <span className="status-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 8px', borderRadius: '7px', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap', color, background }}>
       <i style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor', display: 'inline-block' }} />
       {label}
     </span>

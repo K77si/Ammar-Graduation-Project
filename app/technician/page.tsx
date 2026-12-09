@@ -7,7 +7,7 @@ import {
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
-import { PriorityBadge, StatusBadge, StatusLegend } from '@/components/status-badge'
+import { PriorityBadge, StatusBadge, StatusLegend, statusTone } from '@/components/status-badge'
 import { ticketsOpenedInRange, type AnalyticsRange } from '@/components/performance-panel'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
@@ -735,8 +735,8 @@ export default function TechnicianPage() {
                   <div style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}><small style={{ color: 'var(--text-muted)', fontWeight: 700 }}>متوسط التقييم</small><strong style={{ display: 'block', fontSize: '22px', marginTop: '4px' }}>{averageRating === null ? '—' : `${averageRating} / 5`}</strong><small style={{ color: 'var(--text-muted)' }}>{ratingValues.length ? `من ${ratingValues.length} تقييم في الفترة` : 'لا تقييم في الفترة'}</small></div>
                 </div>
                 <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  {myAnalyticsTickets.length > 0 ? statusStats.map((stat, index) => (
-                    <ProgressBar key={stat.label} label={stat.label} count={stat.count} total={myAnalyticsTickets.length} color={index % 2 === 0 ? '#8b5cf6' : '#10b981'} />
+                  {myAnalyticsTickets.length > 0 ? statusStats.map((stat) => (
+                    <ProgressBar key={stat.label} label={stat.label} count={stat.count} total={myAnalyticsTickets.length} color={statusTone(stat.label).color} />
                   )) : (
                     <div style={{ textAlign: 'center', opacity: 0.6, padding: '20px' }}>لا توجد بلاغات مسندة إليك في هذه الفترة.</div>
                   )}
