@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ArrowUp, Loader2, Plus } from 'lucide-react'
+import { ArrowUp, Loader2, MessageSquareDashed, Plus } from 'lucide-react'
 import { FAULT_TYPES, ticketAction } from '@/lib/workflow'
 import { formatTicketNo } from '@/lib/display'
 import { SanadMark } from '@/components/sanad-mark'
+import { SanadOrb } from '@/components/sanad-orb'
 import { visibleAnswer } from '@/lib/assistant-text'
 
 type Choice = { id: string; label: string }
@@ -579,7 +580,8 @@ export function AiAssistant({
         autoComplete={secretStep ? 'new-password' : 'off'}
       />
       <button type="submit" className="ai-gemini-send" disabled={!ready || loading || !canSend} aria-label="اسأل">
-        {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowUp size={18} />}
+        {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowUp size={18} className="ai-send-icon" />}
+        {!loading && <SanadOrb size={36} />}
       </button>
     </form>
   )
@@ -631,20 +633,26 @@ export function AiAssistant({
   }
 
   return (
-    <section className="ai-gemini" data-persona={persona}>
-      <div className="ai-gemini-intro">
-        <span className="ai-gemini-mark" aria-hidden="true"><SanadMark size={26} /></span>
-        <p>{intro}</p>
-        {!welcome && (
-          <button type="button" className="ai-home" onClick={backHome}>الرئيسية</button>
-        )}
-      </div>
+    <section className="ai-gemini ai-chat" data-persona={persona}>
+      {!welcome && (
+        <button type="button" className="ai-chat-reset" onClick={backHome} aria-label="محادثة جديدة">
+          <MessageSquareDashed size={18} />
+        </button>
+      )}
       <div className="ai-thread" ref={transcriptRef} role="log" aria-label="محادثة سند">
+        {welcome && (
+          <div className="ai-chat-empty">
+            <SanadOrb size={112} />
+            <p className="ai-chat-hello">أنا سند</p>
+            <p className="ai-chat-sub">{intro}</p>
+          </div>
+        )}
+        {welcome && Array.isArray(shortcuts) && shortcuts.length > 0 ? <div className="ai-shortcuts">{shortcuts}</div> : null}
         {thread.map((turn, index) => (
           <div key={`past-${index}`} className="ai-turn">
             <p className="ai-thread-q">{turn.q}</p>
             <div className="ai-thread-a">
-              <span className="ai-turn-who"><SanadMark size={20} /> سند</span>
+              <span className="ai-turn-who"><SanadOrb size={28} /> سند</span>
               <p>{visibleAnswer(turn.a) || 'تعذّر عرض هذا الرد. أعد السؤال.'}</p>
             </div>
           </div>
@@ -653,13 +661,12 @@ export function AiAssistant({
           <div className="ai-turn">
             {lastQuestion ? <p className="ai-thread-q">{lastQuestion}</p> : null}
             <div className="ai-thread-a">
-              <span className="ai-turn-who"><SanadMark size={20} /> سند</span>
+              <span className="ai-turn-who"><SanadOrb size={28} /> سند</span>
               {replyDetails}
             </div>
           </div>
         )}
         {loading && <p className="ai-pending">سند يكتب…</p>}
-        {welcome && Array.isArray(shortcuts) && shortcuts.length > 0 ? <div className="ai-shortcuts">{shortcuts}</div> : null}
       </div>
       <div className="ai-dock">
         {!welcome && !guiding && visiblePrompts.length > 0 ? (
