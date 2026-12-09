@@ -635,7 +635,9 @@ export function AiAssistant({
   return (
     <section className="ai-gemini ai-chat" data-persona={persona}>
       {!welcome && (
-        <button type="button" className="ai-chat-reset" onClick={backHome}>الرئيسية</button>
+        <div className="ai-chat-bar">
+          <button type="button" className="ai-chat-reset" onClick={backHome}>العودة</button>
+        </div>
       )}
       <div className="ai-thread" ref={transcriptRef} role="log" aria-label="محادثة سند">
         {welcome && (

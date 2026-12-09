@@ -3164,21 +3164,29 @@ details.fold[open] > summary::after {
   background: var(--accent-light);
 }
 
+.ai-chat-bar {
+  display: flex;
+  flex: 0 0 auto;
+  padding: 8px 12px 0;
+}
+
 .ai-chat-reset {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  z-index: 3;
+  position: static;
+  margin-inline-start: auto;
   height: 36px;
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: #f4f4f5;
+  background: #fff;
   color: #44403c;
   font: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  box-shadow:
+    rgba(14, 63, 126, 0.06) 0px 0px 0px 1px,
+    rgba(42, 51, 69, 0.06) 0px 1px 1px -0.5px,
+    rgba(14, 63, 126, 0.06) 0px 8px 8px -4px;
 }
 
 .ai-chat-reset:hover {
