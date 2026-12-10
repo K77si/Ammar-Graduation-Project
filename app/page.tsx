@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
+  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, Download, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
 } from 'lucide-react'
 import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
@@ -23,6 +23,7 @@ import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChang
 import { loadTicketEvents } from '@/lib/ticket-events'
 import { rememberNotices } from '@/lib/seen-notices'
 import { lateTicketReminderMessage, lateTicketReminderNoticeId } from '@/lib/late-ticket-reminder'
+import { buildUsersWorkbook } from '@/lib/user-export'
 import { adminCloseTicket, closeStale, downloadText, isActive, isDelayed, monthKey, sortTickets, staffTicketAction, ticketAction, ticketsToCsv } from '@/lib/workflow'
 import { browserSupabase } from '@/lib/supabase-browser'
 import { useTheme } from '@/lib/theme'
@@ -150,6 +151,7 @@ export default function Page() {
   const [auditLogs, setAuditLogs] = useState<Array<{ id: string; actor_name: string; action: string; target_name: string | null; detail: string | null; source?: string | null; created_at: string }>>([])
   const [loading, setLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [exportingUsers, setExportingUsers] = useState(false)
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null)
   const [currentEmail, setCurrentEmail] = useState('')
 
@@ -838,6 +840,31 @@ export default function Page() {
     if (thread.error) setTicketReplyError(thread.error)
   }
 
+  const exportUsers = async () => {
+    if (exportingUsers) return
+    setExportingUsers(true)
+    try {
+      const buffer = await buildUsersWorkbook(users.map((person) => ({
+        fullName: person.full_name,
+        email: person.email,
+        employeeNumber: person.employee_number || '',
+        department: person.department,
+        role: person.role,
+        approved: person.is_approved !== false
+      })))
+      const stamp = new Date().toISOString().slice(0, 10)
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `sanad-users-${stamp}.xlsx`
+      link.click()
+      URL.revokeObjectURL(url)
+    } finally {
+      setExportingUsers(false)
+    }
+  }
+
   const handleLogout = async () => {
     await supabase.auth.signOut()
     window.location.href = '/login'
@@ -1011,6 +1038,7 @@ export default function Page() {
               <div className="page-heading-actions">
                 {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => { resetGrant(); setModalError(''); setShowAddModal(true) }}><UserPlus size={16} /> إضافة مستخدم</button>}
                 {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => setShowImportModal(true)}><FileSpreadsheet size={16} /> استيراد من إكسل</button>}
+                {activeTab === 'المستخدمون' && allowed('users') && <button className="primary-btn" onClick={() => void exportUsers()} disabled={exportingUsers || users.length === 0} style={{ background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', boxShadow: 'none' }}><Download size={16} /> {exportingUsers ? 'جاري التصدير...' : 'تصدير إلى إكسل'}</button>}
                 <button className="primary-btn" onClick={() => fetchAllData()} disabled={isRefreshing} style={{ background: '#8b5cf6', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} /> {isRefreshing ? 'جاري التحديث...' : 'تحديث البيانات'}
                 </button>
