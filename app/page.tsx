@@ -926,7 +926,9 @@ export default function Page() {
     })
   }, [tickets, users, ticketQuery, ticketNoQuery, ticketStatus])
 
-  const placeRepeats = useMemo(() => recurringPlaces(tickets).slice(0, 5), [tickets])
+  const [monthClock, setMonthClock] = useState<number | null>(null)
+  useEffect(() => { setMonthClock(Date.now()) }, [])
+  const placeRepeats = useMemo(() => monthClock === null ? [] : recurringPlaces(tickets, monthClock).slice(0, 5), [tickets, monthClock])
 
   const approvedCount = users.filter((u) => u.is_approved).length
   const pendingCount = users.filter((u) => u.is_approved === false).length

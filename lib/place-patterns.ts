@@ -37,8 +37,9 @@ function sameMonth(value: string | null | undefined, now: Date) {
 
 export function recurringPlaces(
   tickets: Array<{ created_at?: string | null; site_place?: string | null; fault_type?: string | null; status?: string | null }>,
-  now = new Date()
+  nowMs: number
 ) {
+  const now = new Date(nowMs)
   const groups = new Map<string, { place: string; fault: string; count: number }>()
   for (const ticket of tickets) {
     if (ticket.status === 'ملغاة') continue
