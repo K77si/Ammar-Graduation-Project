@@ -155,6 +155,7 @@ export default function EmployeePage() {
   const [hoverRating, setHoverRating] = useState(0)
   const [confirmRating, setConfirmRating] = useState(false)
   const [submitAttempted, setSubmitAttempted] = useState(false)
+  const [waitAsks, setWaitAsks] = useState<Record<string, string>>({})
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
   const [actionMsg, setActionMsg] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
@@ -218,6 +219,26 @@ export default function EmployeePage() {
     }
     setOutageYes(yesMap)
     setTickets(sortTickets(scoped, (ticket) => criticalOutageTicket(ticket, yesMap)))
+    const waitingIds = scoped.filter((ticket) => ticket.status === 'بانتظار الموظف' && ticket.user_id === uid).map((ticket) => ticket.id)
+    const asks: Record<string, string> = {}
+    if (waitingIds.length > 0) {
+      const rawById = new Map(((ticketsData || []) as Array<{ id: string; title?: string | null }>).map((row) => [row.id, row.title || '']))
+      waitingIds.forEach((id) => {
+        const last = [...readTicketMeta(rawById.get(id)).messages].reverse().find((message) => message.sender !== userNameRef.current && message.text.trim())
+        if (last) asks[id] = last.text.trim()
+      })
+      const { data: replyRows } = await supabase.from('ticket_replies').select('ticket_id, sender_name, message, created_at').in('ticket_id', waitingIds).order('created_at', { ascending: false })
+      const taken = new Set<string>()
+      ;((replyRows || []) as Array<{ ticket_id: string; sender_name?: string | null; message?: string | null }>).forEach((row) => {
+        if (taken.has(row.ticket_id)) return
+        if ((row.sender_name || '') === userNameRef.current) return
+        const text = (row.message || '').trim()
+        if (!text) return
+        taken.add(row.ticket_id)
+        asks[row.ticket_id] = text
+      })
+    }
+    setWaitAsks(asks)
     if (!silent) setLoading(false)
     const previous = seenStatuses.current
     if (previous && showAlerts) {
@@ -632,6 +653,9 @@ export default function EmployeePage() {
       const requester = ticket.user_id ? (names[ticket.user_id] || '') : ''
       const text = normalizeDigits([ticket.title, ticket.status, ticket.department, worker, requester].join(' ')).toLowerCase()
       return text.includes(term) || (plainTerm !== term && text.includes(plainTerm))
+    }).sort((a, b) => {
+      const waiting = (ticket: TicketItem) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId
+      return Number(waiting(b)) - Number(waiting(a))
     })
   }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, headStatusFilter, isHead, userId])
 
@@ -752,6 +776,16 @@ export default function EmployeePage() {
 
       {/* المحتوى */}
       <div className="employee-portal-body">
+        {awaitingMe.length > 0 && (
+          <div className="employee-wait-list">
+            {awaitingMe.map((ticket) => (
+              <button key={ticket.id} type="button" className="employee-wait-card" onClick={() => { setPortalView('البلاغات'); void openTicket(ticket) }}>
+                <strong>الفني يسأل عن البلاغ {formatTicketNo(ticket.ticket_number)}</strong>
+                <span>{waitAsks[ticket.id] || 'بانتظار ردك على هذا البلاغ.'}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="portal-switch">
           <button type="button" className={portalView === 'اسأل سند' ? 'active' : ''} onClick={() => setPortalView('اسأل سند')}><Bot size={16} /> اسأل سند</button>
           <button type="button" className={portalView === 'البلاغات' ? 'active' : ''} onClick={() => setPortalView('البلاغات')}><Ticket size={16} /> البلاغات</button>
@@ -766,15 +800,6 @@ export default function EmployeePage() {
           <h2>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
           <p>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
-
-        {awaitingMe.length > 0 && (
-          <div style={{ background: 'rgba(147, 51, 234, 0.1)', border: '1px solid rgba(147, 51, 234, 0.25)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: 'var(--text)' }}>
-            <b>الفني بانتظار ردك: </b>
-            {awaitingMe.map((ticket) => (
-              <button key={ticket.id} type="button" onClick={() => openTicket(ticket)} style={{ background: 'transparent', border: 'none', color: '#9333ea', cursor: 'pointer', fontWeight: 700, marginInlineEnd: '10px' }}>{formatTicketNo(ticket.ticket_number)} {ticket.title}</button>
-            ))}
-          </div>
-        )}
 
         {isHead && openOutages.length > 0 && (
           <div style={{ background: 'rgba(180, 83, 9, 0.12)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: 'var(--text)' }}>
@@ -874,6 +899,7 @@ export default function EmployeePage() {
                     <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
                     <td className="tech-queue-problem-cell">
                       <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
                       {t.is_outage ? (
                         <span className="tech-queue-tags">
                           <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>
@@ -911,6 +937,7 @@ export default function EmployeePage() {
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="tech-queue-problem-cell">
                       <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
                       {(t.status === 'بانتظار الموظف' && t.user_id === userId) || t.is_outage || t.is_private ? (
                         <span className="tech-queue-tags">
                           {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}

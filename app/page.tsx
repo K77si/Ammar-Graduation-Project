@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, Download, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
+  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, Download, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, MapPin, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
 } from 'lucide-react'
 import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
@@ -18,6 +18,7 @@ import { KnowledgeEditor } from '@/components/knowledge-editor'
 import { PerformancePanel, ticketsOpenedInRange, type AnalyticsRange } from '@/components/performance-panel'
 import { ADMIN_PERMISSIONS, grantedPermissions, hasAdminPermission, permissionSummary } from '@/lib/admin-access'
 import { ticketStatusPresentation, COMPANY_DOMAIN, EMPLOYEE_NUMBER_HINT, TECH_DEPARTMENT, asRating, departmentLabel, employeeNumberError, formatTicketNo, formatTicketWhen, greetingStyle, isTechnicianRole, normalizeDigits, passwordError, roleLabel, savedDepartments, storedDepartment, ticketNoStyle, ticketNumberMatches } from '@/lib/display'
+import { placeLabel, recurringPlaces } from '@/lib/place-patterns'
 import { useGreeting } from '@/lib/use-greeting'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem, type ThreadMessage } from '@/lib/ticket-thread'
 import { loadTicketEvents } from '@/lib/ticket-events'
@@ -920,10 +921,12 @@ export default function Page() {
       if (!term) return true
       const requester = users.find((person) => person.id === ticket.user_id)
       const worker = users.find((person) => person.id === ticket.assigned_to)
-      const text = normalizeDigits([ticket.title, ticket.status, ticket.fault_type, ticket.priority, ticket.affected_department, requester?.full_name, requester?.employee_number, requester?.department, ticket.assigneeName, worker?.full_name, worker?.employee_number].filter(Boolean).join(' ')).toLowerCase()
+      const text = normalizeDigits([ticket.title, ticket.status, ticket.fault_type, ticket.priority, ticket.site_place, placeLabel(ticket.site_place), ticket.affected_department, requester?.full_name, requester?.employee_number, requester?.department, ticket.assigneeName, worker?.full_name, worker?.employee_number].filter(Boolean).join(' ')).toLowerCase()
       return text.includes(term) || (plainTerm !== term && text.includes(plainTerm))
     })
   }, [tickets, users, ticketQuery, ticketNoQuery, ticketStatus])
+
+  const placeRepeats = useMemo(() => recurringPlaces(tickets).slice(0, 5), [tickets])
 
   const approvedCount = users.filter((u) => u.is_approved).length
   const pendingCount = users.filter((u) => u.is_approved === false).length
@@ -1067,6 +1070,19 @@ export default function Page() {
                 <Stat icon={<Users />} label="المستخدمون المعتمدون" value={approvedCount.toString()} sub="يمكنهم الدخول" onClick={() => { setApprovedOnly(true); setActiveTab('المستخدمون'); setMenu(false) }} />
                 <Stat icon={<Check />} label="إجمالي البلاغات" value={totalTickets.toString()} sub="كل البلاغات المسجلة" onClick={() => { setTicketStatus('الكل'); setActiveTab('البلاغات'); setMenu(false) }} />
               </div>
+              {allowed('tickets') && placeRepeats.length > 0 && (
+                <section className="panel users-panel" aria-label="أماكن يتكرر فيها العطل">
+                  <PanelHeader icon={<MapPin />} title="أماكن يتكرر فيها العطل" action="" />
+                  <div className="place-repeat-list">
+                    {placeRepeats.map((item) => (
+                      <button key={item.key} type="button" className="place-repeat-row" onClick={() => { setTicketStatus('الكل'); setTicketNoQuery(''); setTicketQuery(item.place); setActiveTab('البلاغات'); setMenu(false) }}>
+                        <strong>{item.sentence}</strong>
+                        <span>عرض البلاغات</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
               {delayedCount === 0 && pendingCount === 0 && urgentOverview.length === 0 ? (
                 <p className="admin-overview-quiet">لا شيء يحتاج تدخلك الآن.</p>
               ) : (
