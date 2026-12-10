@@ -31,7 +31,11 @@ export async function getActor(request: Request): Promise<Actor | null> {
   })
   const { data } = await client.auth.getUser(token)
   if (!data.user) return null
-  const { data: profile } = await client.from('profiles').select('role, admin_permissions, is_owner').eq('id', data.user.id).maybeSingle()
+  const loaded = await client.from('profiles').select('role, admin_permissions, is_owner, deleted_at').eq('id', data.user.id).maybeSingle()
+  const profile = loaded.error
+    ? (await client.from('profiles').select('role, admin_permissions, is_owner').eq('id', data.user.id).maybeSingle()).data
+    : loaded.data
+  if (profile && 'deleted_at' in profile && profile.deleted_at) return null
   const owner = profile?.is_owner === true
   const stored = normalizeAdminPermissions(profile?.admin_permissions)
   return {

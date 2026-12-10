@@ -42,12 +42,27 @@ export async function PATCH(request: Request) {
     ownerPassword?: string
     permissions?: string[]
     moveDepartment?: string
+    restore?: boolean
   } | null
   const userId = body?.userId || ''
   const password = body?.password || ''
   if (!userId) return Response.json({ error: 'المستخدم غير محدد.' }, { status: 400 })
 
   const admin = serviceClient()
+  if (body?.restore) {
+    if (!canManage(actor, 'delete_users')) return Response.json({ error: 'ليست لديك صلاحية حذف الحسابات.' }, { status: 403 })
+    if (userId === actor.id) return Response.json({ error: 'لا يمكن استعادة حسابك الحالي من هنا.' }, { status: 400 })
+    const { data: current } = await admin.from('profiles').select('full_name, is_owner, role, deleted_at').eq('id', userId).maybeSingle()
+    if (!current) return Response.json({ error: 'المستخدم غير موجود.' }, { status: 404 })
+    if (isOwner(current)) return Response.json({ error: 'لا يمكن نقل حساب المالك إلى السلة.' }, { status: 400 })
+    if (!current.deleted_at) return Response.json({ error: 'الحساب ليس في المحذوفات.' }, { status: 400 })
+    const unbanned = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' })
+    if (unbanned.error) return Response.json({ error: 'تعذّر إعادة تفعيل الدخول.' }, { status: 400 })
+    const saved = await admin.from('profiles').update({ deleted_at: null }).eq('id', userId)
+    if (saved.error) return Response.json({ error: saved.error.message }, { status: 400 })
+    const auditWarning = await writeAudit(actor.id, 'استعادة حساب', current.full_name || 'مستخدم', '', { source: 'يدوي', targetId: userId })
+    return Response.json({ ok: true, auditWarning })
+  }
   if (body?.moveDepartment && !password && body.role !== 'admin') {
     if (!canManage(actor, 'users')) return Response.json({ error: 'ليست لديك صلاحية المستخدمين.' }, { status: 403 })
     const { data: current } = await admin.from('profiles').select('full_name, role, is_owner').eq('id', userId).maybeSingle()
@@ -142,16 +157,29 @@ export async function DELETE(request: Request) {
   if (!actor) return Response.json({ error: 'يلزم تسجيل الدخول.' }, { status: 401 })
   if (!canManage(actor, 'delete_users')) return Response.json({ error: 'ليست لديك صلاحية حذف الحسابات.' }, { status: 403 })
 
-  const body = await request.json().catch(() => null) as { userId?: string } | null
+  const body = await request.json().catch(() => null) as { userId?: string; permanent?: boolean } | null
   const userId = body?.userId || ''
   if (!userId) return Response.json({ error: 'المستخدم غير محدد.' }, { status: 400 })
   if (userId === actor.id) return Response.json({ error: 'لا يمكن حذف حسابك الحالي.' }, { status: 400 })
 
   const admin = serviceClient()
-  const { data: target } = await admin.from('profiles').select('full_name, role, is_owner').eq('id', userId).maybeSingle()
+  const { data: target } = await admin.from('profiles').select('full_name, role, is_owner, deleted_at').eq('id', userId).maybeSingle()
   if (isOwner(target)) {
     return Response.json({ error: 'لا يمكن حذف حساب المالك.' }, { status: 400 })
   }
+  if (!body?.permanent) {
+    if (target?.deleted_at) return Response.json({ error: 'الحساب موجود في المحذوفات.' }, { status: 400 })
+    const banned = await admin.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
+    if (banned.error) return Response.json({ error: 'تعذّر إيقاف الدخول لهذا الحساب.' }, { status: 400 })
+    const saved = await admin.from('profiles').update({ deleted_at: new Date().toISOString() }).eq('id', userId)
+    if (saved.error) {
+      await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' })
+      return Response.json({ error: saved.error.message }, { status: 400 })
+    }
+    const auditWarning = await writeAudit(actor.id, 'نقل حساب إلى السلة', target?.full_name || 'مستخدم', 'لن يتمكن من الدخول', { source: 'يدوي', targetId: userId })
+    return Response.json({ ok: true, trashed: true, auditWarning })
+  }
+  if (!target?.deleted_at) return Response.json({ error: 'الحذف النهائي يكون من سلة المحذوفات.' }, { status: 400 })
   const removed = await admin.auth.admin.deleteUser(userId)
   if (removed.error && !/not found/i.test(removed.error.message)) {
     return Response.json({ error: 'تعذّر حذف حساب الدخول، ولا يزال الحساب موجوداً.' }, { status: 400 })

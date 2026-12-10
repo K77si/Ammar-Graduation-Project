@@ -42,8 +42,16 @@ export default function LoginPage() {
     supabase.auth.getSession().then(async ({ data }) => {
       const user = data.session?.user
       if (!user) { if (alive) setChecking(false); return }
-      const { data: profile } = await supabase.from('profiles').select('role, is_approved, must_change_password').eq('id', user.id).maybeSingle()
+      const loaded = await supabase.from('profiles').select('role, is_approved, must_change_password, deleted_at').eq('id', user.id).maybeSingle()
+      const profile = loaded.error
+        ? (await supabase.from('profiles').select('role, is_approved, must_change_password').eq('id', user.id).maybeSingle()).data
+        : loaded.data
       if (!alive) return
+      if (profile && 'deleted_at' in profile && profile.deleted_at) {
+        await supabase.auth.signOut()
+        setChecking(false)
+        return
+      }
       if (profile && profile.is_approved !== false && !profile.must_change_password) {
         goToRole(profile.role)
         return
@@ -86,15 +94,26 @@ export default function LoginPage() {
       return
     }
 
-    const { data: profileData, error: profileError } = await supabase
+    const loadedProfile = await supabase
       .from('profiles')
-      .select('role, is_approved, must_change_password')
+      .select('role, is_approved, must_change_password, deleted_at')
       .eq('id', signed.data.user.id)
       .single()
+    const profileData = loadedProfile.error
+      ? (await supabase.from('profiles').select('role, is_approved, must_change_password').eq('id', signed.data.user.id).single()).data
+      : loadedProfile.data
+    const profileError = loadedProfile.error && !profileData ? loadedProfile.error : null
 
     if (profileError || !profileData) {
       await supabase.auth.signOut()
       setErrorMsg('لم يتم العثور على ملف تعريف لهذا المستخدم.')
+      setLoading(false)
+      return
+    }
+
+    if ('deleted_at' in profileData && profileData.deleted_at) {
+      await supabase.auth.signOut()
+      setErrorMsg('هذا الحساب في سلة المحذوفات ولا يمكنه الدخول.')
       setLoading(false)
       return
     }

@@ -398,6 +398,11 @@ export default function EmployeePage() {
         window.location.href = '/login'
         return
       }
+      if (profile.deleted_at) {
+        await supabase.auth.signOut()
+        window.location.href = '/login'
+        return
+      }
       if (profile.must_change_password) { window.location.href = '/login'; return }
       if (profile.role === 'admin') { window.location.href = '/'; return }
       if (profile.role === 'technician' || profile.role === 'manager') { window.location.href = '/technician'; return }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
-  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, Download, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, MapPin, Menu, Moon, MoreHorizontal, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
+  Activity, AlertTriangle, ArrowDownLeft, ArrowRightLeft, Bot, Check, ChevronDown, CircleHelp, Download, FileKey2, FileSpreadsheet, Gauge, LayoutDashboard, LogOut, MapPin, Menu, Moon, MoreHorizontal, RotateCcw, Search, Settings2, Sun, Ticket, Trash2, Users, X, UserPlus, Info, Edit3, Lock, Send, Save, Bell, Lightbulb, Shield, Sliders, BarChart3, PieChart, RefreshCw, MessageSquare
 } from 'lucide-react'
 import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
@@ -55,6 +55,7 @@ interface UserProfile {
   is_owner?: boolean
   availability?: string | null
   created_at?: string
+  deleted_at?: string | null
 }
 
 interface TicketData {
@@ -333,7 +334,7 @@ export default function Page() {
     }
 
     void closeStale(supabase)
-    const loadedUsers = await supabase.from('profiles').select('id, full_name, email, username, department, role, is_approved, employee_number, must_change_password, admin_permissions, availability, is_owner, created_at').order('full_name', { ascending: true })
+    const loadedUsers = await supabase.from('profiles').select('id, full_name, email, username, department, role, is_approved, employee_number, must_change_password, admin_permissions, availability, is_owner, created_at, deleted_at').order('full_name', { ascending: true })
     const usersData = loadedUsers.error
       ? (await supabase.from('profiles').select('id, full_name, email, username, department, role, is_approved, employee_number, must_change_password, admin_permissions, is_owner, created_at').order('full_name', { ascending: true })).data
       : loadedUsers.data
@@ -385,7 +386,15 @@ export default function Page() {
       }
       setCurrentEmail(session.user.email || '')
       setAdminId(session.user.id)
-      const { data: profile } = await supabase.from('profiles').select('role, full_name, employee_number, admin_permissions, must_change_password, is_owner').eq('id', session.user.id).single()
+      const loadedProfile = await supabase.from('profiles').select('role, full_name, employee_number, admin_permissions, must_change_password, is_owner, deleted_at').eq('id', session.user.id).single()
+      const profile = loadedProfile.error
+        ? (await supabase.from('profiles').select('role, full_name, employee_number, admin_permissions, must_change_password, is_owner').eq('id', session.user.id).single()).data
+        : loadedProfile.data
+      if (profile && 'deleted_at' in profile && profile.deleted_at) {
+        await supabase.auth.signOut()
+        window.location.href = '/login'
+        return
+      }
       if (profile?.must_change_password) {
         window.location.href = '/login'
         return
@@ -726,14 +735,16 @@ export default function Page() {
     fetchAllData()
   }
 
-  const deleteUser = async (id: string) => {
+  const viewingTrash = department === 'المحذوفات' && activeTab === 'المستخدمون'
+
+  const deleteUser = async (id: string, permanent = false) => {
     setDeleting(true)
-    const response = await authFetch('/api/users', 'DELETE', JSON.stringify({ userId: id }))
+    const response = await authFetch('/api/users', 'DELETE', JSON.stringify({ userId: id, permanent }))
     const result = await response.json().catch(() => ({ error: 'تعذر حذف المستخدم.' }))
     setDeleting(false)
     setPendingDelete(null)
     if (!response.ok) { showToast(result.error === LOGIN_REQUIRED ? SESSION_ENDED : (result.error || 'تعذّر حذف المستخدم.'), 'error'); return }
-    showToast(result.auditWarning ? `تم حذف الحساب. ${result.auditWarning}` : 'تم حذف الحساب نهائياً.')
+    showToast(result.auditWarning ? `${permanent ? 'تم حذف الحساب نهائياً.' : 'نُقل الحساب إلى المحذوفات ولن يتمكن من الدخول.'} ${result.auditWarning}` : (permanent ? 'تم حذف الحساب نهائياً.' : 'نُقل الحساب إلى المحذوفات ولن يتمكن من الدخول.'))
     setSelectedUserIds((current) => current.filter((item) => item !== id))
     fetchAllData(); setActiveDropdown(null)
   }
@@ -768,7 +779,7 @@ export default function Page() {
     const failedNames: string[] = []
     let warning = ''
     for (const person of targets) {
-      const response = await authFetch('/api/users', 'DELETE', JSON.stringify({ userId: person.id }))
+      const response = await authFetch('/api/users', 'DELETE', JSON.stringify({ userId: person.id, permanent: viewingTrash }))
       const result = await response.json().catch(() => ({ error: 'تعذر حذف المستخدم.' }))
       if (!response.ok) { failedIds.push(person.id); failedNames.push(person.full_name || 'مستخدم') }
       else if (!warning && result.auditWarning) warning = String(result.auditWarning)
@@ -780,7 +791,8 @@ export default function Page() {
     const removed = targets.length - failedIds.length
     if (!removed) { showToast(failedNames.length ? `تعذّر حذف: ${failedNames.slice(0, 3).join('، ')}` : 'تعذّر الحذف.', 'error'); return }
     const extra = [failedNames.length ? `تعذّر حذف ${failedNames.length}.` : '', skippedSelf ? 'بقي حسابك الحالي.' : '', warning].filter(Boolean).join(' ')
-    showToast(extra ? `تم حذف ${removed} حساب. ${extra}` : `تم حذف ${removed} حساب نهائياً.`)
+    const done = viewingTrash ? `تم حذف ${removed} حساب نهائياً.` : `نُقل ${removed} حساب إلى المحذوفات، ولن يتمكن أصحابها من الدخول.`
+    showToast(extra ? `${done} ${extra}` : done)
   }
 
   const moveSelected = async () => {
@@ -802,6 +814,33 @@ export default function Page() {
     const destination = departmentLabel(moveDepartment)
     if (!moved) { showToast(failed[0] || 'تعذّر النقل.', 'error'); return }
     showToast(failed.length ? `تم نقل ${moved} حساب إلى ${destination}. تعذّر نقل: ${failed.slice(0, 2).join('، ')}` : `تم نقل ${moved} حساب إلى ${destination}.`)
+  }
+
+  const restoreUser = async (id: string) => {
+    const response = await authFetch('/api/users', 'PATCH', JSON.stringify({ userId: id, restore: true }))
+    const result = await response.json().catch(() => ({ error: 'تعذر استعادة الحساب.' }))
+    setActiveDropdown(null)
+    if (!response.ok) { showToast(result.error || 'تعذّرت الاستعادة.', 'error'); return }
+    showToast('تمت استعادة الحساب، ويمكن لصاحبه تسجيل الدخول.')
+    fetchAllData()
+  }
+
+  const restoreSelected = async () => {
+    const targets = selectedPeople.filter((person) => person.deleted_at)
+    if (!targets.length) { showToast('اختر حسابات من المحذوفات.', 'error'); return }
+    setBulkBusy(true)
+    const failed: string[] = []
+    let restored = 0
+    for (const person of targets) {
+      const response = await authFetch('/api/users', 'PATCH', JSON.stringify({ userId: person.id, restore: true }))
+      if (!response.ok) failed.push(person.full_name || 'مستخدم')
+      else restored += 1
+    }
+    setBulkBusy(false)
+    setSelectedUserIds([])
+    fetchAllData()
+    if (!restored) { showToast(failed[0] ? `تعذّرت استعادة: ${failed.slice(0, 3).join('، ')}` : 'تعذّرت الاستعادة.', 'error'); return }
+    showToast(failed.length ? `تمت استعادة ${restored} حساب. تعذّرت استعادة ${failed.length}.` : `تمت استعادة ${restored} حساب، ويمكن لأصحابها الدخول.`)
   }
 
   const openAdminTicket = async (ticket: TicketData) => {
@@ -845,7 +884,7 @@ export default function Page() {
     if (exportingUsers) return
     setExportingUsers(true)
     try {
-      const buffer = await buildUsersWorkbook(users.map((person) => ({
+      const buffer = await buildUsersWorkbook(users.filter((person) => !person.deleted_at).map((person) => ({
         fullName: person.full_name,
         email: person.email,
         employeeNumber: person.employee_number || '',
@@ -888,8 +927,12 @@ export default function Page() {
 
   const filtered = useMemo(() => {
     return users.filter((person) => {
+      const inTrash = Boolean(person.deleted_at)
+      if (activeTab === 'المستخدمون' && department === 'المحذوفات') {
+        if (!inTrash) return false
+      } else if (inTrash) return false
       const userDept = departmentLabel(person.department)
-      const matchDept = department === 'الكل' || userDept === department
+      const matchDept = department === 'الكل' || department === 'المحذوفات' || userDept === department
       if (activeTab === 'الاعتمادات' && person.is_approved !== false) return false
       if (approvedOnly && activeTab === 'المستخدمون' && !person.is_approved) return false
       const searchQuery = query.toLowerCase().trim()
@@ -1271,7 +1314,7 @@ export default function Page() {
               <div className="users-header">
                 <div>
                   <PanelHeader icon={<Users />} title={activeTab === 'الاعتمادات' ? 'طلبات الاعتماد' : 'إدارة المستخدمين'} action="" />
-                  <p>{activeTab === 'الاعتمادات' ? 'الحسابات التي تنتظر موافقة المدير.' : approvedOnly ? 'الحسابات المعتمدة التي تستطيع الدخول.' : 'قائمة المستخدمين المسجلين وصلاحياتهم.'}</p>
+                  <p>{activeTab === 'الاعتمادات' ? 'الحسابات التي تنتظر موافقة المدير.' : viewingTrash ? 'حسابات في السلة. أصحابها لا يستطيعون تسجيل الدخول، ويمكن استعادتهم.' : approvedOnly ? 'الحسابات المعتمدة التي تستطيع الدخول.' : 'قائمة المستخدمين المسجلين وصلاحياتهم.'}</p>
                 </div>
                 <div className="table-actions">
                   <div className="search-box">
@@ -1281,16 +1324,19 @@ export default function Page() {
                 </div>
               </div>
               <div className="tabs">
+                {activeTab === 'المستخدمون' && <button type="button" onClick={() => { setDepartment('المحذوفات'); setSelectedUserIds([]) }} className={department === 'المحذوفات' ? 'tab-active' : ''}>المحذوفات ({users.filter((person) => person.deleted_at).length})</button>}
                 {dynamicDepartments.map((item) => (
-                  <button key={item} onClick={() => setDepartment(item)} className={department === item ? 'tab-active' : ''}>{item}</button>
+                  <button key={item} onClick={() => { setDepartment(item); setSelectedUserIds([]) }} className={department === item ? 'tab-active' : ''}>{item}</button>
                 ))}
               </div>
               {activeTab === 'المستخدمون' && selectedPeople.length > 0 && (
                 <div className="user-bulk">
                   <b>المحدد: {selectedPeople.length}</b>
                   <div className="user-bulk-actions">
-                    {allowed('users') && <button type="button" className="user-bulk-move" onClick={() => openMove(selectedPeople.map((person) => person.id))}><ArrowRightLeft size={15} /> نقل إلى قسم</button>}
-                    {allowed('delete_users') && <button type="button" className="user-bulk-delete" onClick={() => setBulkDeleteOpen(true)}><Trash2 size={15} /> حذف المحدد</button>}
+                    {viewingTrash && allowed('delete_users') && <button type="button" className="user-bulk-move" onClick={() => void restoreSelected()} disabled={bulkBusy}><RotateCcw size={15} /> استعادة المحدد</button>}
+                    {viewingTrash && allowed('delete_users') && <button type="button" className="user-bulk-delete" onClick={() => setBulkDeleteOpen(true)}><Trash2 size={15} /> حذف نهائي</button>}
+                    {!viewingTrash && allowed('users') && <button type="button" className="user-bulk-move" onClick={() => openMove(selectedPeople.map((person) => person.id))}><ArrowRightLeft size={15} /> نقل إلى قسم</button>}
+                    {!viewingTrash && allowed('delete_users') && <button type="button" className="user-bulk-delete" onClick={() => setBulkDeleteOpen(true)}><Trash2 size={15} /> نقل إلى السلة</button>}
                   </div>
                 </div>
               )}
@@ -1340,20 +1386,26 @@ export default function Page() {
                             </td>
                             <td>{departmentLabel(person.department)}</td>
                             <td>{roleName}{person.role === 'admin' && <small style={{ display: 'block', color: '#64748b', fontSize: '11px', lineHeight: 1.5 }}>{permissionSummary(person.is_owner ? null : (person.admin_permissions ?? []))}</small>}</td>
-                            <td><span className={`status ${isAct ? 'active' : 'pending'}`}><i />{isAct ? 'معتمد' : 'بانتظار الاعتماد'}</span></td>
-                            <td><button aria-label="تبديل" className={`switch ${isAct ? 'on' : ''}`} onClick={() => toggleApproval(person.id, isAct)} disabled={!allowed('approvals')} style={{ opacity: allowed('approvals') ? 1 : 0.4 }}><span /></button></td>
+                            <td>{viewingTrash ? <span className="status pending"><i />في السلة</span> : <span className={`status ${isAct ? 'active' : 'pending'}`}><i />{isAct ? 'معتمد' : 'بانتظار الاعتماد'}</span>}</td>
+                            <td>{viewingTrash ? <small style={{ color: 'var(--text-muted)' }}>{person.deleted_at ? formatTicketWhen(person.deleted_at) : '—'}</small> : <button aria-label="تبديل" className={`switch ${isAct ? 'on' : ''}`} onClick={() => toggleApproval(person.id, isAct)} disabled={!allowed('approvals')} style={{ opacity: allowed('approvals') ? 1 : 0.4 }}><span /></button>}</td>
                             <td data-user-menu style={{ position: 'relative' }}>
                               <button className="more-btn" onClick={() => setActiveDropdown(activeDropdown === person.id ? null : person.id)}><MoreHorizontal /></button>
                               {activeDropdown === person.id && (
                                 <div style={{ position: 'absolute', left: '20px', top: '40px', background: 'var(--surface)', border: `1px solid ${'var(--field-border)'}`, borderRadius: '8px', zIndex: 50, padding: '4px', minWidth: '150px', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
-                                  {allowed('users') && <button onClick={() => openEditModal(person)} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                  {viewingTrash && allowed('delete_users') && <button onClick={() => void restoreUser(person.id)} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                    <RotateCcw size={14} /> استعادة الحساب
+                                  </button>}
+                                  {viewingTrash && allowed('delete_users') && <button onClick={() => { setPendingDelete(person); setActiveDropdown(null) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                    <Trash2 size={14} /> حذف نهائي
+                                  </button>}
+                                  {!viewingTrash && allowed('users') && <button onClick={() => openEditModal(person)} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
                                     <Edit3 size={14} /> تعديل البيانات
                                   </button>}
-                                  {allowed('users') && <button onClick={() => openMove([person.id])} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                  {!viewingTrash && allowed('users') && <button onClick={() => openMove([person.id])} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
                                     <ArrowRightLeft size={14} /> نقل إلى قسم
                                   </button>}
-                                  {allowed('delete_users') && <button onClick={() => { setPendingDelete(person); setActiveDropdown(null) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
-                                    <Trash2 size={14} /> حذف الحساب
+                                  {!viewingTrash && allowed('delete_users') && <button onClick={() => { setPendingDelete(person); setActiveDropdown(null) }} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 12px', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '13px', textAlign: 'right' }}>
+                                    <Trash2 size={14} /> نقل إلى السلة
                                   </button>}
                                 </div>
                               )}
@@ -1769,8 +1821,8 @@ export default function Page() {
       {bulkDeleteOpen && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !bulkBusy) setBulkDeleteOpen(false) }} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '440px', color: 'var(--text)' }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={18} color="#ef4444" /> حذف الحسابات</h3>
-            <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>سيتم حذف {selectedPeople.filter((person) => person.id !== adminId).length} حساب نهائياً، ولن يتمكن أصحابها من الدخول. لا يمكن التراجع. هل تريد الحذف؟</p>
+            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={18} color="#ef4444" /> {viewingTrash ? 'حذف نهائي' : 'نقل إلى السلة'}</h3>
+            <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>{viewingTrash ? `سيتم حذف ${selectedPeople.filter((person) => person.id !== adminId).length} حساب نهائياً من السلة. لا يمكن التراجع.` : `سيتم نقل ${selectedPeople.filter((person) => person.id !== adminId).length} حساب إلى المحذوفات، ولن يتمكن أصحابها من تسجيل الدخول. يمكن استعادتهم لاحقاً.`}</p>
             <ul style={{ margin: '0 0 1.25rem', padding: '0 1.1rem 0 0', fontSize: '13px', lineHeight: 1.7, maxHeight: '160px', overflow: 'auto' }}>
               {selectedPeople.filter((person) => person.id !== adminId).slice(0, 8).map((person) => <li key={person.id}>{person.full_name}</li>)}
               {selectedPeople.filter((person) => person.id !== adminId).length > 8 && <li>وغيرها {selectedPeople.filter((person) => person.id !== adminId).length - 8}</li>}
@@ -1806,11 +1858,11 @@ export default function Page() {
       {pendingDelete && (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) setPendingDelete(null) }} style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
           <div style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '16px', padding: '1.5rem', width: '100%', maxWidth: '400px', color: 'var(--text)' }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={18} color="#ef4444" /> حذف الحساب</h3>
-            <p style={{ margin: '0 0 1.25rem', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>سيُحذف حساب «{pendingDelete.full_name}» نهائياً، ولن يتمكن صاحبه من الدخول. لا يمكن التراجع عن هذا الإجراء.</p>
+            <h3 style={{ margin: '0 0 8px', fontSize: '17px', display: 'flex', alignItems: 'center', gap: '8px' }}><Trash2 size={18} color="#ef4444" /> {viewingTrash ? 'حذف نهائي' : 'نقل إلى السلة'}</h3>
+            <p style={{ margin: '0 0 1.25rem', fontSize: '14px', lineHeight: 1.8, color: '#64748b' }}>{viewingTrash ? `سيُحذف حساب «${pendingDelete.full_name}» نهائياً من السلة. لا يمكن التراجع.` : `سيُنقل حساب «${pendingDelete.full_name}» إلى المحذوفات، ولن يتمكن صاحبه من تسجيل الدخول. يمكنك استعادته من تبويب المحذوفات.`}</p>
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
               <button type="button" disabled={deleting} onClick={() => setPendingDelete(null)} style={{ background: 'transparent', color: 'inherit', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '9px 16px', cursor: 'pointer' }}>إلغاء</button>
-              <button type="button" disabled={deleting} onClick={() => deleteUser(pendingDelete.id)} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 16px', fontWeight: 700, cursor: 'pointer', opacity: deleting ? 0.6 : 1 }}>{deleting ? 'جاري الحذف...' : 'حذف نهائياً'}</button>
+              <button type="button" disabled={deleting} onClick={() => deleteUser(pendingDelete.id, viewingTrash)} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '8px', padding: '9px 16px', fontWeight: 700, cursor: 'pointer', opacity: deleting ? 0.6 : 1 }}>{deleting ? 'جاري التنفيذ...' : (viewingTrash ? 'حذف نهائياً' : 'نقل إلى السلة')}</button>
             </div>
           </div>
         </div>
