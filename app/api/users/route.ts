@@ -1,5 +1,5 @@
 import { ADMIN_PERMISSIONS, normalizeAdminPermissions } from '@/lib/admin-access'
-import { createManagedUser } from '@/lib/create-account'
+import { createManagedUser, departmentHeadTaken } from '@/lib/create-account'
 import { passwordError, storedDepartment } from '@/lib/display'
 import { writeAudit } from '@/lib/audit'
 import { canManage, getActor, isOwner, serviceClient, verifyOwner } from '@/lib/server-auth'
@@ -52,10 +52,14 @@ export async function PATCH(request: Request) {
   if (body?.restore) {
     if (!canManage(actor, 'delete_users')) return Response.json({ error: 'ليست لديك صلاحية حذف الحسابات.' }, { status: 403 })
     if (userId === actor.id) return Response.json({ error: 'لا يمكن استعادة حسابك الحالي من هنا.' }, { status: 400 })
-    const { data: current } = await admin.from('profiles').select('full_name, is_owner, role, deleted_at').eq('id', userId).maybeSingle()
+    const { data: current } = await admin.from('profiles').select('full_name, is_owner, role, department, deleted_at').eq('id', userId).maybeSingle()
     if (!current) return Response.json({ error: 'المستخدم غير موجود.' }, { status: 404 })
     if (isOwner(current)) return Response.json({ error: 'لا يمكن نقل حساب المالك إلى السلة.' }, { status: 400 })
     if (!current.deleted_at) return Response.json({ error: 'الحساب ليس في المحذوفات.' }, { status: 400 })
+    if (current.role === 'department_head' && current.department) {
+      const taken = await departmentHeadTaken(current.department, userId)
+      if (taken) return Response.json({ error: taken }, { status: 400 })
+    }
     const unbanned = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' })
     if (unbanned.error) return Response.json({ error: 'تعذّر إعادة تفعيل الدخول.' }, { status: 400 })
     const saved = await admin.from('profiles').update({ deleted_at: null }).eq('id', userId)
@@ -70,6 +74,10 @@ export async function PATCH(request: Request) {
     if (isOwner(current)) return Response.json({ error: 'لا يمكن نقل حساب المالك.' }, { status: 400 })
     const checked = storedDepartment(current.role, body.moveDepartment)
     if ('error' in checked) return Response.json({ error: checked.error }, { status: 400 })
+    if (current.role === 'department_head') {
+      const taken = await departmentHeadTaken(checked.department, userId)
+      if (taken) return Response.json({ error: taken }, { status: 400 })
+    }
     const saved = await admin.from('profiles').update({ department: checked.department }).eq('id', userId)
     if (saved.error) return Response.json({ error: saved.error.message }, { status: 400 })
     const auditWarning = await writeAudit(actor.id, 'نقل حساب', current.full_name || 'مستخدم', `إلى ${checked.department}`, { source: 'يدوي', targetId: userId })

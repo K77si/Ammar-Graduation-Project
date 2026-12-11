@@ -58,6 +58,14 @@ interface UserProfile {
   deleted_at?: string | null
 }
 
+function existingDepartmentHead(list: UserProfile[], department: string, exceptId = '') {
+  return list.find((person) => !person.deleted_at && person.role === 'department_head' && person.id !== exceptId && departmentLabel(person.department) === departmentLabel(department))
+}
+
+function headTakenMessage(person: UserProfile, department: string) {
+  return `قسم ${departmentLabel(department)} له رئيس بالفعل: ${person.full_name}. القسم الواحد له رئيس واحد.`
+}
+
 interface TicketData {
   id: string
   title: string
@@ -603,6 +611,10 @@ export default function Page() {
     const weakPassword = passwordError(newPassword, sysSettings.strict_auth)
     if (weakPassword) { setModalError(weakPassword); return }
     const departmentResult = storedDepartment(newRole, isTechnicianRole(newRole) ? TECH_DEPARTMENT : newDepartment)
+    if (!('error' in departmentResult) && newRole === 'department_head') {
+      const taken = existingDepartmentHead(users, departmentResult.department)
+      if (taken) { setModalError(headTakenMessage(taken, departmentResult.department)); setAdding(false); return }
+    }
     if ('error' in departmentResult) { setModalError(departmentResult.error); return }
     const generatedEmail = cleanUsername + COMPANY_DOMAIN
     const employeeNumber = normalizeDigits(newEmployeeNumber).replace(/\D/g, '')
@@ -677,6 +689,10 @@ export default function Page() {
     }
     const departmentResult = storedDepartment(editRole, isTechnicianRole(editRole) ? TECH_DEPARTMENT : editDepartment)
     if ('error' in departmentResult) { setEditError(departmentResult.error); return }
+    if (editRole === 'department_head') {
+      const taken = existingDepartmentHead(users, departmentResult.department, editUserId)
+      if (taken) { setEditError(headTakenMessage(taken, departmentResult.department)); return }
+    }
     const employeeNumber = normalizeDigits(editEmployeeNumber).replace(/\D/g, '')
     const numberError = employeeNumberError(employeeNumber)
     if (numberError) { setEditError(numberError); return }
@@ -1734,7 +1750,7 @@ export default function Page() {
                     <option value="admin">مدير نظام</option>
                   </select>
                 </div>
-                <small style={{ color: '#94a3b8', fontSize: '11px', marginTop: '6px', display: 'block' }}>{newRole === 'admin' ? 'يتطلب تحقق عمار ثم اختيار الصلاحيات.' : isTechnicianRole(newRole) ? 'الفني يتبع قسم الدعم التقني.' : 'رئيس القسم يتابع بلاغات قسمه.'}</small>
+                <small style={{ color: newRole === 'department_head' && existingDepartmentHead(users, isTechnicianRole(newRole) ? TECH_DEPARTMENT : newDepartment) ? '#ef4444' : '#94a3b8', fontSize: '11px', marginTop: '6px', display: 'block' }}>{newRole === 'admin' ? 'يتطلب تحقق عمار ثم اختيار الصلاحيات.' : isTechnicianRole(newRole) ? 'الفني يتبع قسم الدعم التقني.' : (existingDepartmentHead(users, newDepartment) ? headTakenMessage(existingDepartmentHead(users, newDepartment) as UserProfile, newDepartment) : 'رئيس القسم يتابع بلاغات قسمه. القسم الواحد له رئيس واحد.')}</small>
               </div>
               <div className="modal-foot"><button type="submit" disabled={adding} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '12px', fontWeight: 700, cursor: 'pointer' }}>{newRole === 'admin' ? 'متابعة للتحقق' : (adding ? 'جاري الحفظ...' : 'حفظ وإضافة الحساب')}</button></div>
             </form>
@@ -1808,6 +1824,9 @@ export default function Page() {
                   <option value="technician">فني دعم</option>
                   <option value="admin">مدير نظام</option>
                 </select>
+                {editRole === 'department_head' && existingDepartmentHead(users, isTechnicianRole(editRole) ? TECH_DEPARTMENT : editDepartment, editUserId) && (
+                  <small style={{ color: '#ef4444', fontSize: '11px', marginTop: '6px', display: 'block' }}>{headTakenMessage(existingDepartmentHead(users, isTechnicianRole(editRole) ? TECH_DEPARTMENT : editDepartment, editUserId) as UserProfile, editDepartment)}</small>
+                )}
               </div>
               {editRole === 'admin' && editOriginalRole !== 'admin' && <small style={{ color: '#94a3b8', fontSize: '11px', display: 'block' }}>يتطلب تحقق عمار ثم اختيار الصلاحيات.</small>}
               <div className="modal-foot"><button type="submit" disabled={editing} style={{ background: '#8b5cf6', color: '#fff', border: 'none', borderRadius: '8px', padding: '12px', fontWeight: 700, cursor: 'pointer' }}>{editRole === 'admin' && editOriginalRole !== 'admin' ? 'متابعة للتحقق' : (editing ? 'جاري الحفظ...' : 'تحديث البيانات')}</button></div>

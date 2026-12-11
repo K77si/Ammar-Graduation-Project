@@ -15,6 +15,7 @@ import {
   savedDepartments,
   storedDepartment
 } from '@/lib/display'
+import { departmentHeadTaken } from '@/lib/create-account'
 import { canManage, canSeeDepartments, isOwner, serviceClient, type Actor } from '@/lib/server-auth'
 import { FAULT_TYPES, acceptsNewTicket } from '@/lib/workflow'
 
@@ -311,6 +312,10 @@ async function createEmployee(actor: Actor, raw: unknown): Promise<ToolOutput> {
   ])
   if (sameEmail || sameUsername) return { ok: false, error: 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.' }
   if (sameNumber) return { ok: false, error: 'رقم الموظف مستخدم لحساب آخر.' }
+  if (role === 'department_head') {
+    const taken = await departmentHeadTaken(checked.department)
+    if (taken) return { ok: false, error: taken }
+  }
   const created = await db.auth.admin.createUser({
     email,
     password,
@@ -417,6 +422,10 @@ async function updateEmployee(actor: Actor, raw: unknown): Promise<ToolOutput> {
   if (requestedRole || textField(input.department)) {
     const checked = storedDepartment(nextRole, textField(input.department) || person.department || '')
     if ('error' in checked) return { ok: false, error: checked.error }
+    if (nextRole === 'department_head') {
+      const taken = await departmentHeadTaken(checked.department, person.id)
+      if (taken) return { ok: false, error: taken }
+    }
     patch.role = nextRole
     patch.department = checked.department
   }

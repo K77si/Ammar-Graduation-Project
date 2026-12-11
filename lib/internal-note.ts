@@ -40,9 +40,9 @@ export function noteAudienceLabel(audience: NoteAudience) {
 }
 
 export function canSeeTicketNote(actor: 'employee' | 'head' | 'technician' | 'admin', audience: NoteAudience) {
-  if (actor !== 'technician' && actor !== 'admin') return false
   if (actor === 'admin') return true
-  return audience === 'staff'
+  if (actor === 'technician' || actor === 'head') return audience === 'staff'
+  return false
 }
 
 export function visibleTicketNotes(notes: TicketNoteRow[], actor: 'employee' | 'head' | 'technician' | 'admin') {

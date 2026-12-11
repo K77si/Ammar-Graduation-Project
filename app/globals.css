@@ -1381,6 +1381,27 @@ table.employee-tickets-table--head col.employee-col-priority {
   box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.16);
 }
 
+.head-place-repeats {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(124, 58, 237, 0.06);
+  color: var(--text);
+}
+
+.head-place-repeats b {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.head-place-repeats ul {
+  margin: 0;
+  padding: 0 1.1rem 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
 .page-heading h1 {
   margin: 6px 0 2px;
   font-size: clamp(23px, 2.1vw, 28px);

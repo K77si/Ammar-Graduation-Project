@@ -19,6 +19,18 @@ export type CreateAccountInput = {
   auditDetail?: string
 }
 
+export async function departmentHeadTaken(department: string, exceptId = '') {
+  const admin = serviceClient()
+  let query = admin.from('profiles').select('id, full_name').eq('role', 'department_head').eq('department', department).is('deleted_at', null)
+  if (exceptId) query = query.neq('id', exceptId)
+  const { data, error } = await query.limit(1)
+  if (error) return 'تعذر التحقق من رئيس القسم.'
+  const head = data?.[0]
+  if (!head) return ''
+  const name = head.full_name ? `: ${head.full_name}` : ''
+  return `قسم ${departmentLabel(department)} له رئيس بالفعل${name}. القسم الواحد له رئيس واحد.`
+}
+
 export async function createManagedUser(actor: Actor, body: CreateAccountInput) {
   const fullName = body.fullName?.trim() || ''
   const email = body.email?.trim().toLowerCase() || ''
@@ -55,6 +67,10 @@ export async function createManagedUser(actor: Actor, body: CreateAccountInput) 
   ])
   if (sameEmail || sameUsername) return { ok: false as const, status: 400, error: 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.' }
   if (sameNumber) return { ok: false as const, status: 400, error: 'رقم الموظف مستخدم لحساب آخر.' }
+  if (role === 'department_head') {
+    const taken = await departmentHeadTaken(department)
+    if (taken) return { ok: false as const, status: 400, error: taken }
+  }
   const { data: settings } = await admin.from('system_settings').select('strict_auth, force_password_change, departments').eq('id', 'main_settings').maybeSingle()
   const weakPassword = passwordError(password, settings?.strict_auth === true)
   if (weakPassword) return { ok: false as const, status: 400, error: weakPassword }
@@ -159,6 +175,10 @@ export async function updateManagedUser(actor: Actor, body: CreateAccountInput) 
   ])
   if (emailOwner || usernameOwner) return { ok: false as const, status: 400, error: 'هذا البريد أو اسم المستخدم مستخدم لحساب آخر.' }
   if (numberOwner) return { ok: false as const, status: 400, error: 'رقم الموظف مستخدم لحساب آخر.' }
+  if (role === 'department_head') {
+    const taken = await departmentHeadTaken(department, person.id)
+    if (taken) return { ok: false as const, status: 400, error: taken }
+  }
 
   const authUpdated = await admin.auth.admin.updateUserById(person.id, {
     email,

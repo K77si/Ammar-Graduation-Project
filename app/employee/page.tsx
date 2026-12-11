@@ -10,6 +10,8 @@ import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
 import { departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches, ticketStatusPresentation } from '@/lib/display'
+import { recurringPlaces } from '@/lib/place-patterns'
+import type { TicketNoteRow } from '@/lib/internal-note'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
 import { loadTicketThread, readTicketMeta, sendTicketReply, subscribeTicketChanges, visibleProblem } from '@/lib/ticket-thread'
@@ -157,6 +159,7 @@ export default function EmployeePage() {
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [waitAsks, setWaitAsks] = useState<Record<string, string>>({})
   const [events, setEvents] = useState<Array<{ id: string; actor_name: string; from_status: string | null; to_status: string | null; note?: string | null; source?: string | null; created_at: string }>>([])
+  const [ticketNotes, setTicketNotes] = useState<TicketNoteRow[]>([])
   const [actionMsg, setActionMsg] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
 
@@ -518,16 +521,18 @@ export default function EmployeePage() {
       setEvents([])
       setTicketReplies([])
     }
-    const [{ data: fresh }, history, thread] = await Promise.all([
+    const [{ data: fresh }, history, thread, notesResult] = await Promise.all([
       supabase.from('tickets').select('*').eq('id', ticket.id).maybeSingle(),
       loadTicketEvents(supabase, ticket.id),
-      loadTicketThread(supabase, ticket.id)
+      loadTicketThread(supabase, ticket.id),
+      supabase.from('ticket_notes').select('id, author_name, body, created_at, audience').eq('ticket_id', ticket.id).order('created_at', { ascending: true })
     ])
     const source = (fresh as TicketItem) || ticket
     const meta = readTicketMeta(source.title)
     const storedAssignee = (source as TicketItem & { assigned_technician?: string | null }).assigned_technician
     setSelectedTicket({ ...source, title: visibleProblem(meta.problem), assigned_to: storedAssignee || source.assigned_to || meta.assigneeId, assigneeName: meta.assigneeName })
     setEvents(history)
+    setTicketNotes((notesResult.data || []) as TicketNoteRow[])
     setTicketReplies(thread.messages)
     if (thread.error) setReplyError(thread.error)
   }
@@ -570,16 +575,18 @@ export default function EmployeePage() {
     setActionBusy(true)
     const result = await ticketAction(supabase, selectedTicket.id, action, payload)
     setActionBusy(false)
-    if (result.error) { setActionMsg(result.error); return }
+    if (result.error) { setActionMsg(result.error); return false }
     const done: Record<string, string> = {
       cancel: 'تم إلغاء البلاغ.',
       confirm: 'تم إغلاق البلاغ. شكراً لتأكيدك.',
-      reopen: isHead ? 'تم فتح البلاغ، وعاد إلى قائمة الانتظار.' : 'أُعيد فتح البلاغ وأُحيل إلى الدعم التقني.'
+      reopen: isHead ? 'تم فتح البلاغ، وعاد إلى قائمة الانتظار.' : 'أُعيد فتح البلاغ وأُحيل إلى الدعم التقني.',
+      head_note: 'وصلت الملاحظة للفني، وحالة البلاغ كما هي.'
     }
     fetchEmployeeData(userId, true)
     const { data: fresh } = await supabase.from('tickets').select('*').eq('id', selectedTicket.id).maybeSingle()
     if (fresh) await openTicket(fresh as TicketItem)
     setActionMsg(done[action] || 'تم حفظ الإجراء.')
+    return true
   }
 
   const resetNewTicket = () => {
@@ -670,6 +677,7 @@ export default function EmployeePage() {
   const openTicketsCount = statTickets.filter((t) => isActive(t.status)).length
   const closedTicketsCount = statTickets.filter(t => t.status === 'مغلقة' || t.status === 'منجزة').length
   const openOutages = tickets.filter((ticket) => ticket.is_outage && isActive(ticket.status))
+  const placeRepeats = useMemo(() => isHead ? recurringPlaces(tickets, Date.now()).slice(0, 4) : [], [tickets, isHead])
   const awaitingMe = tickets.filter((ticket) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId)
   const headSummary = useMemo(() => {
     return [
@@ -847,6 +855,14 @@ export default function EmployeePage() {
                 </button>
               ))}
             </div>
+            {placeRepeats.length > 0 && (
+              <div className="head-place-repeats">
+                <b>أماكن يتكرر فيها العطل هذا الشهر</b>
+                <ul>
+                  {placeRepeats.map((item) => <li key={item.key}>{item.sentence}</li>)}
+                </ul>
+              </div>
+            )}
           </div>
         ) : (
           <div className="stats-grid">
@@ -998,7 +1014,7 @@ export default function EmployeePage() {
               </div>
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: 0, color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
-            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={[]} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} problemText={selectedTicket.title} />
+            <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={ticketNotes} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} problemText={selectedTicket.title} />
             {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
 
             {/* الردود */}

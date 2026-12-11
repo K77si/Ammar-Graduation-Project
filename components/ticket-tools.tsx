@@ -20,7 +20,7 @@ type ToolsProps = {
   events: EventRow[]
   notes: NoteRow[]
   busy: boolean
-  onRun: (action: string, payload?: Record<string, string>) => Promise<void>
+  onRun: (action: string, payload?: Record<string, string>) => Promise<unknown>
   onOutageChanged?: () => void | Promise<void>
   resolutionDraft?: string
   showRating?: boolean
@@ -280,9 +280,27 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
         </Fold>
       )}
 
+      {actor === 'head' && ticket.status !== 'ملغاة' && (
+        <Fold title="ملاحظة للفني">
+          <p style={muted}>تصل للفني ومدير النظام، ولا تغيّر حالة البلاغ، ولا يراها الموظف.</p>
+          {visibleNotes.length > 0 && visibleNotes.map((item) => {
+            const parsed = parseTicketNote(item)
+            return (
+              <p key={item.id} className="ticket-note-line">
+                <b>{item.author_name}:</b> {stripOrigin(parsed.body)}
+              </p>
+            )
+          })}
+          <Row>
+            <input aria-label="ملاحظة للفني" value={note} onChange={(event) => setNote(event.target.value)} placeholder="مثال: العطل عند مكتب الاستقبال في الدور الثاني" style={field} />
+            <button type="button" disabled={busy || note.trim().length < 2} onClick={async () => { const sent = await onRun('head_note', { body: note.trim() }); if (sent !== false) setNote('') }} style={ghostBtn}>إرسال</button>
+          </Row>
+        </Fold>
+      )}
+
       {staff && (
         <Fold title={`ملاحظات داخلية${visibleNotes.length ? ` (${visibleNotes.length})` : ''}`}>
-          <p style={muted}>مرتبطة بهذا البلاغ. لا يراها الموظف. الفني يرى مشاركة الفريق، ومدير النظام يرى الكل.</p>
+          <p style={muted}>مرتبطة بهذا البلاغ. لا يراها الموظف. يراها الفني ومدير النظام، وقد يضيفها رئيس القسم.</p>
           {visibleNotes.length === 0 ? <p style={muted}>لا توجد ملاحظة بعد.</p> : visibleNotes.map((item) => {
             const parsed = parseTicketNote(item)
             return (
