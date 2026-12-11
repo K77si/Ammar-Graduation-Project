@@ -99,7 +99,7 @@ const TOOLS: ToolSpec[] = [
       fault_type: { type: 'string', enum: [...FAULT_TYPES] },
       priority: { type: 'string', enum: ['عادي', 'عاجل'] },
       priority_reason: { type: 'string' },
-      site_place: { type: 'string' },
+      site_place: { type: 'string', description: 'بالشكل: المبنى: 1 · الدور: 2 · المكان: المكتب. المبنى والدور إلزاميان دائماً. المكان إلزامي في البلاغ العادي واختياري في تعطل القسم.' },
       device_number: { type: 'string' },
       is_private: { type: 'boolean' },
       is_outage: { type: 'boolean', description: 'بلاغ تعطل قسم، ورئيس القسم فقط يستطيع فتحه.' }
@@ -489,6 +489,14 @@ async function createTicket(actor: Actor, request: Request, raw: unknown): Promi
   const isOutage = input.is_outage === true
   if (isOutage && actor.role !== 'department_head') return { ok: false, error: 'بلاغ تعطل القسم يفتحه رئيس القسم فقط.' }
   if (title.length < 5) return { ok: false, error: 'اكتب وصف المشكلة في 5 أحرف على الأقل.' }
+  const sitePlace = textField(input.site_place)
+  const sitePart = (label: string) => sitePlace.match(new RegExp(`${label}:\\s*([^·]+)`))?.[1]?.trim() || ''
+  const building = sitePart('المبنى')
+  const floor = sitePart('الدور')
+  const place = sitePart('المكان')
+  if (!building || !floor || (!isOutage && !place)) {
+    return { ok: false, error: isOutage ? 'المبنى والدور حقول إلزامية.' : 'المبنى والدور والمكان حقول إلزامية.' }
+  }
   if (!(FAULT_TYPES as readonly string[]).includes(fault)) return { ok: false, error: `نوع العطل يجب أن يكون أحد: ${FAULT_TYPES.join('، ')}.` }
   if (priority === 'عاجل' && !isOutage && priorityReason.length < 3) return { ok: false, error: 'البلاغ العاجل يحتاج سبب وقوف الشغل.' }
   const inserted = await userClient(request).from('tickets').insert([{
@@ -499,7 +507,7 @@ async function createTicket(actor: Actor, request: Request, raw: unknown): Promi
     priority: isOutage ? 'عاجل' : priority,
     priority_reason: isOutage ? (priorityReason || 'القسم متعطل') : priorityReason,
     fault_type: fault,
-    site_place: textField(input.site_place),
+    site_place: sitePlace,
     device_number: textField(input.device_number),
     is_private: isOutage ? false : input.is_private === true,
     is_outage: isOutage

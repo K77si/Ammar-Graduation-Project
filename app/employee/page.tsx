@@ -428,13 +428,15 @@ export default function EmployeePage() {
     setErrorMsg('')
 
     const urgent = !outageMode && priority === 'عاجل'
-    const missingLocation = !outageMode && (!siteBuilding.trim() || !siteFloor.trim() || !sitePlace.trim())
+    const missingLocation = outageMode
+      ? (!siteBuilding.trim() || !siteFloor.trim())
+      : (!siteBuilding.trim() || !siteFloor.trim() || !sitePlace.trim())
     if (title.trim().length < 5 || (urgent && priorityReason.trim().length < 3) || missingLocation) {
       setSubmitAttempted(true)
       setSubmitting(false)
       if (title.trim().length < 5) setErrorMsg('اكتب وصفاً للمشكلة لا يقل عن 5 أحرف.')
       else if (urgent && priorityReason.trim().length < 3) setErrorMsg('اذكر سبب توقف العمل في البلاغ العاجل.')
-      else setErrorMsg('المبنى والدور والمكان حقول إلزامية.')
+      else setErrorMsg(outageMode ? 'المبنى والدور حقول إلزامية.' : 'المبنى والدور والمكان حقول إلزامية.')
       return
     }
     if (!outageMode) {
@@ -680,12 +682,14 @@ export default function EmployeePage() {
   const matchedFaqs = useMemo(() => (
     outageMode ? [] : quickTips(title, faultType, faqs)
   ), [title, faultType, faqs, outageMode])
-  const locationComplete = outageMode || (siteBuilding.trim().length > 0 && siteFloor.trim().length > 0 && sitePlace.trim().length > 0)
+  const locationComplete = outageMode
+    ? siteBuilding.trim().length > 0 && siteFloor.trim().length > 0
+    : siteBuilding.trim().length > 0 && siteFloor.trim().length > 0 && sitePlace.trim().length > 0
   const canReply = Boolean(selectedTicket && selectedTicket.user_id === userId && selectedTicket.status !== 'مغلقة' && selectedTicket.status !== 'ملغاة')
   const missingProblem = submitAttempted && title.trim().length < 5
   const missingUrgentReason = submitAttempted && !outageMode && priority === 'عاجل' && priorityReason.trim().length < 3
-  const missingBuilding = submitAttempted && !outageMode && !siteBuilding.trim()
-  const missingFloor = submitAttempted && !outageMode && !siteFloor.trim()
+  const missingBuilding = submitAttempted && !siteBuilding.trim()
+  const missingFloor = submitAttempted && !siteFloor.trim()
   const missingPlace = submitAttempted && !outageMode && !sitePlace.trim()
   const shownStars = hoverRating || pickedRating
 
@@ -1124,16 +1128,16 @@ export default function EmployeePage() {
                 </div>
               )}
               {(outageMode || priority === 'عاجل') && <input className={`ticket-compose-input${missingUrgentReason ? ' is-missing' : ''}`} aria-invalid={missingUrgentReason} value={priorityReason} onChange={(event) => setPriorityReason(event.target.value)} aria-label={outageMode ? 'الأعمال المتوقفة' : 'سبب توقف العمل'} placeholder={outageMode ? 'ما الأعمال المتوقفة بسبب العطل؟ (اختياري)' : 'ما سبب توقف العمل؟'} />}
-              <details className="fold ticket-compose-fold" open={!outageMode}>
-                <summary>{outageMode ? 'المبنى والدور والمكان والمرفقات (اختياري)' : 'المبنى والدور والمكان (إلزامي) · رقم الجهاز والمرفقات (اختياري)'}</summary>
+              <details className="fold ticket-compose-fold" open>
+                <summary>{outageMode ? 'المبنى والدور (إلزامي) · المكان والمرفقات (اختياري)' : 'المبنى والدور والمكان (إلزامي) · رقم الجهاز والمرفقات (اختياري)'}</summary>
                 <div className="ticket-compose-extra">
                   <div>
                     <span className={`ticket-field${missingBuilding ? ' is-missing' : ''}`}><input value={siteBuilding} onChange={(event) => setSiteBuilding(event.target.value)} placeholder="المبنى *" aria-label="المبنى" aria-invalid={missingBuilding} /></span>
                     <span className={`ticket-field${missingFloor ? ' is-missing' : ''}`}><input value={siteFloor} onChange={(event) => setSiteFloor(event.target.value)} placeholder="الدور *" aria-label="الدور" aria-invalid={missingFloor} /></span>
-                    <span className={`ticket-field${missingPlace ? ' is-missing' : ''}`}><input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder="المكان *" aria-label="المكان" aria-invalid={missingPlace} /></span>
+                    <span className={`ticket-field${missingPlace ? ' is-missing' : ''}`}><input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder={outageMode ? 'المكان' : 'المكان *'} aria-label="المكان" aria-invalid={missingPlace} /></span>
                     {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
-                  {!outageMode && submitAttempted && !locationComplete && <p className="ticket-compose-hint is-missing" role="alert">المبنى والدور والمكان حقول إلزامية.</p>}
+                  {submitAttempted && !locationComplete && <p className="ticket-compose-hint is-missing" role="alert">{outageMode ? 'المبنى والدور حقول إلزامية.' : 'المبنى والدور والمكان حقول إلزامية.'}</p>}
                   <label className="ticket-compose-file">
                     <span>إرفاق ملفات</span>
                     <small>{ticketFiles.length ? ticketFiles.map((file) => file.name).join('، ') : 'صورة أو PDF، حتى 3 ملفات، أقل من 5 ميغابايت لكل ملف'}</small>
