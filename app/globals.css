@@ -63,19 +63,16 @@ body::after {
 
 body::before {
   background:
-    radial-gradient(58% 50% at 6% 0%, rgba(139, 92, 246, 0.9), transparent 62%),
-    radial-gradient(50% 52% at 100% 6%, rgba(99, 102, 241, 0.62), transparent 60%),
-    radial-gradient(54% 48% at 92% 100%, rgba(56, 189, 248, 0.7), transparent 58%),
-    radial-gradient(46% 42% at 0% 100%, rgba(192, 132, 252, 0.78), transparent 60%),
-    radial-gradient(42% 38% at 48% 42%, rgba(196, 181, 253, 0.55), transparent 68%);
-  animation: sanad-aura 14s ease-in-out infinite alternate;
+    radial-gradient(40% 34% at 16% 12%, rgba(196, 181, 253, 0.22), transparent 70%),
+    radial-gradient(34% 38% at 84% 8%, rgba(167, 139, 250, 0.12), transparent 68%),
+    radial-gradient(36% 32% at 74% 90%, rgba(186, 230, 253, 0.12), transparent 70%);
+  animation: sanad-aura 36s ease-in-out infinite alternate;
 }
 
 body::after {
   background:
-    radial-gradient(40% 36% at 72% 28%, rgba(167, 139, 250, 0.48), transparent 64%),
-    radial-gradient(38% 34% at 18% 58%, rgba(125, 211, 252, 0.42), transparent 66%);
-  animation: sanad-aura-drift 18s ease-in-out infinite alternate;
+    radial-gradient(30% 26% at 30% 64%, rgba(221, 214, 254, 0.14), transparent 70%);
+  animation: sanad-aura-drift 44s ease-in-out infinite alternate;
 }
 
 body > * {
@@ -85,14 +82,14 @@ body > * {
 
 @keyframes sanad-aura {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-8%, 6%, 0) scale(1.14); }
-  100% { transform: translate3d(7%, -6%, 0) scale(1.08); }
+  50% { transform: translate3d(-2%, 1.5%, 0) scale(1.03); }
+  100% { transform: translate3d(1.5%, -1%, 0) scale(1.02); }
 }
 
 @keyframes sanad-aura-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1.04); }
-  50% { transform: translate3d(9%, -7%, 0) scale(1); }
-  100% { transform: translate3d(-6%, 8%, 0) scale(1.1); }
+  0% { transform: translate3d(0, 0, 0) scale(1.01); }
+  50% { transform: translate3d(2%, -1.5%, 0) scale(1); }
+  100% { transform: translate3d(-1.5%, 2%, 0) scale(1.02); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,17 +136,14 @@ html.dark body {
 
 html.dark body::before {
   background:
-    radial-gradient(58% 50% at 6% 0%, rgba(139, 92, 246, 0.62), transparent 62%),
-    radial-gradient(50% 52% at 100% 6%, rgba(109, 40, 217, 0.48), transparent 60%),
-    radial-gradient(54% 48% at 92% 100%, rgba(56, 189, 248, 0.32), transparent 58%),
-    radial-gradient(46% 42% at 0% 100%, rgba(124, 58, 237, 0.5), transparent 60%),
-    radial-gradient(42% 38% at 48% 42%, rgba(167, 139, 250, 0.28), transparent 68%);
+    radial-gradient(40% 34% at 16% 12%, rgba(139, 92, 246, 0.16), transparent 70%),
+    radial-gradient(34% 38% at 84% 8%, rgba(91, 33, 182, 0.12), transparent 68%),
+    radial-gradient(36% 32% at 74% 90%, rgba(56, 189, 248, 0.08), transparent 70%);
 }
 
 html.dark body::after {
   background:
-    radial-gradient(40% 36% at 72% 28%, rgba(196, 181, 253, 0.3), transparent 64%),
-    radial-gradient(38% 34% at 18% 58%, rgba(99, 102, 241, 0.26), transparent 66%);
+    radial-gradient(30% 26% at 30% 64%, rgba(124, 58, 237, 0.1), transparent 70%);
 }
 
 .app-shell {
@@ -1607,8 +1601,7 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 }
 
 .employee-tickets-panel {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   overflow-x: visible;
@@ -1849,8 +1842,7 @@ table.employee-tickets-table--head col.employee-col-priority {
 }
 
 .stat-card {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--surface);
   border: 1px solid rgba(124, 58, 237, 0.12);
   padding: 1.25rem 1.35rem;
   border-radius: var(--portal-stat-radius, 18px);
@@ -4293,8 +4285,7 @@ details.fold[open] > summary::after {
 }
 
 .panel {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
-  backdrop-filter: blur(16px);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 1.5rem;
@@ -4350,18 +4341,58 @@ details.fold[open] > summary::after {
 .copilot-status {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.45rem;
   background: var(--accent-light);
-  padding: 0.8rem 1rem;
-  border-radius: 14px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+}
+
+.copilot .panel-title h2 {
+  font-size: 0.8rem;
+}
+
+.copilot.panel {
+  padding: 0.75rem 0.85rem;
+  gap: 0.45rem;
+}
+
+.copilot-status strong,
+.copilot .suggestion b {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .copilot-status p,
 .suggestion p,
 .users-header p {
-  margin: 0.25rem 0 0;
+  margin: 0.15rem 0 0;
   color: var(--text-muted);
   font-size: 0.75rem;
+}
+
+.copilot-status p,
+.copilot .suggestion p {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.copilot .ai-orb {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.copilot .ai-orb svg,
+.copilot .suggestion-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.copilot .text-btn {
+  font-size: 11px;
+  margin-top: 0.15rem;
 }
 
 .ai-orb {
@@ -4393,6 +4424,14 @@ details.fold[open] > summary::after {
   display: flex;
   gap: 0.8rem;
   font-size: 0.75rem;
+}
+
+.copilot .suggestion {
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  gap: 0.45rem;
+  border-radius: 10px;
+  font-size: 11px;
 }
 
 .suggestion-icon {
