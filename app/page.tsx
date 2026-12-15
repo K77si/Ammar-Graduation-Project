@@ -1168,9 +1168,10 @@ export default function Page() {
                           {item.floor ? <b><small>الدور</small>{item.floor}</b> : null}
                           {!item.building && !item.floor ? <b>{item.place}</b> : null}
                           <b><small>القسم</small>{item.department}</b>
+                          <b><small>العطل</small>{item.fault}</b>
                         </span>
                         <strong>{item.detail}</strong>
-                        <span>عرض البلاغات</span>
+                        <span className="place-repeat-open">عرض البلاغات</span>
                       </button>
                     ))}
                   </div>

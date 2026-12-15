@@ -11,14 +11,6 @@ export type PlaceRepeat = {
   detail: string
 }
 
-const FAULT_PHRASE: Record<string, string> = {
-  طابعة: 'عطل الطابعة',
-  شبكة: 'عطل الشبكة',
-  حساب: 'عطل الحساب',
-  جهاز: 'عطل الجهاز',
-  برامج: 'عطل البرامج'
-}
-
 export function placeLabel(sitePlace?: string | null) {
   const site = unpackSitePlace(sitePlace)
   const bits = [site.building && `المبنى ${site.building}`, site.floor && `الدور ${site.floor}`].filter(Boolean)
@@ -59,18 +51,15 @@ export function recurringPlaces(
   }
   return [...groups.entries()]
     .filter(([, item]) => item.count >= 2)
-    .map(([key, item]) => {
-      const kind = FAULT_PHRASE[item.fault] || (item.fault === 'أخرى' ? 'العطل' : `عطل ${item.fault}`)
-      return {
-        key,
-        place: item.place,
-        building: item.building,
-        floor: item.floor,
-        department: item.department,
-        fault: item.fault,
-        count: item.count,
-        detail: `${kind} تكرر ${timesLabel(item.count)} هذا الشهر.`
-      }
-    })
+    .map(([key, item]) => ({
+      key,
+      place: item.place,
+      building: item.building,
+      floor: item.floor,
+      department: item.department,
+      fault: item.fault,
+      count: item.count,
+      detail: `تكرر ${timesLabel(item.count)} هذا الشهر.`
+    }))
     .sort((a, b) => b.count - a.count || a.place.localeCompare(b.place, 'ar'))
 }

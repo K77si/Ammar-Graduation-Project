@@ -1550,7 +1550,7 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 
 .place-repeat-row {
   display: grid;
-  grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 14px;
   width: 100%;
@@ -1610,11 +1610,12 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   }
 }
 
-.place-repeat-row span {
+.place-repeat-open {
   flex: none;
   color: #7c3aed;
   font-size: 13px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .employee-portal-section-lead h2 {
