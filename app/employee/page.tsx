@@ -1003,11 +1003,12 @@ export default function EmployeePage() {
             </div>
             {actionMsg && <p style={{ fontSize: '13px', margin: 0, color: actionMsg.startsWith('تم') || actionMsg.startsWith('أُعيد') ? '#10b981' : '#ef4444' }}>{actionMsg}</p>}
             <TicketTools ticket={selectedTicket} actor={isHead ? 'head' : 'employee'} userId={userId} department={headDepartment} technicians={[]} events={events} notes={ticketNotes} busy={actionBusy} onRun={runAction} onOutageChanged={() => selectedTicket && openTicket(selectedTicket)} problemText={selectedTicket.title} />
-            {selectedTicket.user_id !== userId && <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0 }}>{selectedTicket.is_outage ? 'بلاغ تعطل القسم، للمتابعة فقط.' : 'للمتابعة فقط.'}</p>}
-
             {/* الردود */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <h4 style={{ fontSize: '14px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}><MessageSquare size={16} /> المحادثة</h4>
+            <div className="ticket-thread">
+              <div className="ticket-thread-head">
+                <h4><MessageSquare size={16} /> المحادثة</h4>
+                {selectedTicket.user_id !== userId && <span className="follow-only">{selectedTicket.is_outage ? 'تعطل القسم · للمتابعة فقط' : 'للمتابعة فقط'}</span>}
+              </div>
               <TicketConversation requester={selectedTicket.user_id ? (names[selectedTicket.user_id] || userName) : userName} problem={selectedTicket.title} messages={ticketReplies} />
 
               {replyError && <p style={{ fontSize: '12px', color: '#ef4444', margin: '0 0 8px' }}>{replyError}</p>}

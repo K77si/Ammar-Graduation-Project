@@ -33,7 +33,13 @@ type Turn = { q: string; a: string }
 type AnswerBlock =
   | { type: 'title'; text: string }
   | { type: 'note'; text: string }
-  | { type: 'ticket'; no: string; meta: string; problem: string }
+  | { type: 'ticket'; no: string; meta: string; problem: string; person: string }
+
+function personAfter(lines: string[], index: number) {
+  const line = lines[index] || ''
+  const match = line.match(/^الموظف:\s*(.+)$/)
+  return match ? { person: match[1].trim(), next: index + 1 } : { person: '', next: index }
+}
 
 function answerBlocks(text: string): AnswerBlock[] | null {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
@@ -45,16 +51,20 @@ function answerBlocks(text: string): AnswerBlock[] | null {
     if (packed) {
       const parts = packed[2].split(' — ')
       const problem = parts.length > 1 ? (parts.pop() || '').trim() : ''
-      blocks.push({ type: 'ticket', no: packed[1], meta: parts.join(' — ').trim(), problem })
+      const who = personAfter(lines, index + 1)
+      blocks.push({ type: 'ticket', no: packed[1], meta: parts.join(' — ').trim(), problem, person: who.person })
       tickets += 1
+      index = who.next - 1
       continue
     }
     if (/^#\d+$/.test(line) && lines[index + 1] && lines[index + 2] && !/^#\d+/.test(lines[index + 1])) {
-      blocks.push({ type: 'ticket', no: line, meta: lines[index + 1], problem: lines[index + 2] })
+      const who = personAfter(lines, index + 3)
+      blocks.push({ type: 'ticket', no: line, meta: lines[index + 1], problem: lines[index + 2], person: who.person })
       tickets += 1
-      index += 2
+      index = who.next - 1
       continue
     }
+    if (/^الموظف:/.test(line)) continue
     blocks.push(line.startsWith('وغيرها') ? { type: 'note', text: line } : { type: 'title', text: line })
   }
   return tickets >= 1 ? blocks : null
@@ -72,8 +82,11 @@ function AnswerText({ text }: { text: string }) {
           return (
             <div className="ai-ticket-row" key={`${block.no}-${index}`}>
               <span className="ai-ticket-no" dir="ltr">{block.no}</span>
-              <span className="ai-ticket-meta">{block.meta}</span>
-              {block.problem ? <span className="ai-ticket-problem">{block.problem}</span> : null}
+              <span className="ai-ticket-body">
+                {block.problem ? <span className="ai-ticket-problem">{block.problem}</span> : null}
+                <span className="ai-ticket-meta">{block.meta}</span>
+              </span>
+              {block.person ? <span className="ai-ticket-person">{block.person}</span> : null}
             </div>
           )
         }
