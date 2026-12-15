@@ -58,6 +58,15 @@ interface UserProfile {
   deleted_at?: string | null
 }
 
+function adminNoticeLabel(kind: 'approval' | 'report' | 'urgent' | 'outage' | 'done' | 'delayed') {
+  if (kind === 'approval') return 'اعتماد'
+  if (kind === 'report') return 'تقرير'
+  if (kind === 'outage') return 'تعطل'
+  if (kind === 'done') return 'منجز'
+  if (kind === 'delayed') return 'متأخر'
+  return 'عاجل'
+}
+
 function existingDepartmentHead(list: UserProfile[], department: string, exceptId = '') {
   return list.find((person) => !person.deleted_at && person.role === 'department_head' && person.id !== exceptId && departmentLabel(person.department) === departmentLabel(department))
 }
@@ -182,7 +191,7 @@ export default function Page() {
     document.addEventListener('pointerdown', onPointer)
     return () => document.removeEventListener('pointerdown', onPointer)
   }, [activeDropdown])
-  const [adminNotices, setAdminNotices] = useState<Array<{ id: string; message: string; ticketId?: string }>>([])
+  const [adminNotices, setAdminNotices] = useState<Array<{ id: string; kind: 'approval' | 'report' | 'urgent' | 'outage' | 'done' | 'delayed'; message: string; detail: string; ticketNo?: string; ticketId?: string }>>([])
   const [adminUnread, setAdminUnread] = useState(false)
   const adminAcked = useRef(new Set<string>())
   const [statusEvents, setStatusEvents] = useState<Array<{ ticket_id: string; from_status: string | null; to_status: string | null; created_at: string }>>([])
@@ -547,37 +556,50 @@ export default function Page() {
       setAdminUnread(false)
       return
     }
-    const items: Array<{ id: string; message: string; ticketId?: string }> = []
+    const items: Array<{ id: string; kind: 'approval' | 'report' | 'urgent' | 'outage' | 'done' | 'delayed'; message: string; detail: string; ticketNo?: string; ticketId?: string }> = []
     if (hasAdminPermission(myPermissions, 'approvals')) {
       users.forEach((person) => {
         if (person.is_approved !== false) return
-        items.push({ id: `approve-${person.id}`, message: `حساب ${person.full_name || 'مستخدم'} بانتظار الاعتماد.` })
+        const name = person.full_name || 'مستخدم'
+        items.push({ id: `approve-${person.id}`, kind: 'approval', message: `حساب ${name} بانتظار الاعتماد.`, detail: `حساب ${name} بانتظار الاعتماد.` })
       })
     }
     auditLogs.filter((row) => row.action === 'تقرير قسم').slice(0, 5).forEach((row) => {
-      items.push({ id: `report-${row.id}`, message: `${row.actor_name}: ${row.detail || row.target_name || 'تقرير قسم'}` })
+      const detail = `${row.actor_name}: ${row.detail || row.target_name || 'تقرير قسم'}`
+      items.push({ id: `report-${row.id}`, kind: 'report', message: detail, detail })
     })
     if (hasAdminPermission(myPermissions, 'tickets')) {
       tickets.forEach((ticket) => {
         const no = formatTicketNo(ticket.ticket_number)
         if (!ticket.assigned_to && isActive(ticket.status) && (ticket.priority === 'عاجل' || ticket.is_outage)) {
+          const kind = ticket.is_outage ? 'outage' as const : 'urgent' as const
+          const detail = ticket.is_outage ? 'تعطل قسم بلا فني.' : 'عاجل وبلا فني.'
           items.push({
             id: `${ticket.id}-unassigned`,
+            kind,
             message: ticket.is_outage ? `بلاغ تعطل قسم ${no} بلا فني.` : `بلاغ عاجل ${no} بلا فني.`,
+            detail,
+            ticketNo: no,
             ticketId: ticket.id
           })
         }
         if (ticket.status === 'منجزة' && sameDay(ticket.resolved_at)) {
           items.push({
             id: `${ticket.id}-done-today`,
+            kind: 'done',
             message: `أُنجز البلاغ ${no} اليوم.`,
+            detail: 'أُنجز اليوم.',
+            ticketNo: no,
             ticketId: ticket.id
           })
         }
         if (isDelayed(ticket)) {
           items.push({
             id: lateTicketReminderNoticeId(ticket.id),
+            kind: 'delayed',
             message: lateTicketReminderMessage(ticket.ticket_number),
+            detail: 'بلا فني منذ أكثر من يوم.',
+            ticketNo: no,
             ticketId: ticket.id
           })
         }
@@ -1042,22 +1064,27 @@ export default function Page() {
                 </button>
                 {showAlerts && (
                   <div className="alerts-menu">
-                    <strong>تنبيهات الإدارة</strong>
+                    <div className="alerts-menu-head">
+                      <strong>تنبيهات الإدارة</strong>
+                      {adminNotices.length > 0 && <span className="alerts-count">{adminNotices.length}</span>}
+                    </div>
                     {sysSettings.email_alerts === false ? (
                       <p className="alerts-empty">تنبيهات البوابة متوقفة من إعدادات النظام.</p>
                     ) : adminNotices.length === 0 ? (
                       <p className="alerts-empty">لا توجد تنبيهات جديدة.</p>
                     ) : adminNotices.map((notice) => (
-                      <button key={notice.id} type="button" onClick={() => {
+                      <button key={notice.id} type="button" className={`alerts-card alerts-card--${notice.kind}`} aria-label={notice.message} onClick={() => {
                         setShowAlerts(false)
                         if (notice.ticketId) {
                           const ticket = tickets.find((item) => item.id === notice.ticketId)
                           if (ticket && allowed('tickets')) openAdminTicket(ticket)
-                        } else if (allowed('approvals')) {
+                        } else if (notice.kind === 'approval' && allowed('approvals')) {
                           setActiveTab('الاعتمادات')
                         }
                       }}>
-                        <span className="alerts-title">{notice.message}</span>
+                        <span className={`alerts-card-tag alerts-card-tag--${notice.kind}`}>{adminNoticeLabel(notice.kind)}</span>
+                        {notice.ticketNo && <Ltr as="span" className="alerts-card-no">{notice.ticketNo}</Ltr>}
+                        <span className="alerts-card-text">{notice.detail}</span>
                       </button>
                     ))}
                   </div>
