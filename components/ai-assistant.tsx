@@ -70,31 +70,43 @@ function answerBlocks(text: string): AnswerBlock[] | null {
   return tickets >= 1 ? blocks : null
 }
 
+function westernDigits(value: string) {
+  return value.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+}
+
 function peopleDirectory(text: string) {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
-  const heading = lines[0]?.match(/^(موظفو قسم .+|فنيو قسم .+|رؤساء قسم .+|حسابات قسم .+):\s*(\d+)\.$/)
+  const heading = lines[0]?.match(/^(موظفو قسم .+|فنيو قسم .+|رؤساء قسم .+|حسابات قسم .+)\s*:\s*([0-9٠-٩]+)\s*\.?$/)
   if (!heading || lines.length < 3) return null
-  const names = lines.slice(1).filter((line) => line && !line.startsWith('وغيرها') && !/^#\d+/.test(line))
+  const names = lines.slice(1).filter((line) => line && !line.startsWith('وغيرها') && !/^#\d+/.test(line) && !line.startsWith('الموظف:'))
   if (names.length < 2) return null
-  return { title: heading[1], count: heading[2], names }
+  return { title: heading[1].trim(), count: westernDigits(heading[2]), names }
 }
 
 function AnswerText({ text }: { text: string }) {
   const shown = visibleAnswer(text)
   const people = shown ? peopleDirectory(shown) : null
   const blocks = shown && !people ? answerBlocks(shown) : null
-  if (!shown) return <p>تعذّر عرض هذا الرد. أعد السؤال.</p>
+  if (!shown) return <p className="ai-prose">تعذّر عرض هذا الرد. أعد السؤال.</p>
   if (people) {
     return (
-      <div className="ai-people">
-        <p className="ai-people-title">{people.title}<span>{people.count}</span></p>
+      <div className="ai-roster">
+        <div className="ai-roster-head">
+          <strong>{people.title}</strong>
+          <span>{people.count}</span>
+        </div>
         <ul>
-          {people.names.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
+          {people.names.map((name, index) => (
+            <li key={`${name}-${index}`}>
+              <i aria-hidden="true">{name.trim().charAt(0)}</i>
+              <span title={name}>{name}</span>
+            </li>
+          ))}
         </ul>
       </div>
     )
   }
-  if (!blocks) return <p>{shown}</p>
+  if (!blocks) return <p className="ai-prose">{shown}</p>
   return (
     <div className="ai-ticket-list">
       {blocks.map((block, index) => {

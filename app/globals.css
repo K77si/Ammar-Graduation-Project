@@ -3683,56 +3683,122 @@ details.fold[open] > summary::after {
 }
 
 .ai-thread-a:has(.ai-ticket-list),
-.ai-thread-a:has(.ai-people) {
-  padding: 8px 10px;
-  border-radius: 12px;
+.ai-thread-a:has(.ai-roster),
+.ai-thread-a:has(.ai-prose) {
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
-.ai-people-title {
+.ai-prose {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.ai-roster {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.ai-roster-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 6px;
-  font-size: 13px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-roster-head strong {
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
   font-weight: 800;
   line-height: 1.4;
 }
 
-.ai-people-title span {
+.ai-roster-head span {
   flex: 0 0 auto;
-  padding: 1px 8px;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: 999px;
   background: var(--accent-light);
   color: var(--accent);
   font-size: 12px;
   font-weight: 800;
+  line-height: 26px;
+  text-align: center;
 }
 
-.ai-people ul {
+.ai-roster ul {
   list-style: none;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 16px;
+  gap: 6px;
+  max-height: 292px;
   margin: 0;
-  padding: 0;
+  padding: 10px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
-.ai-people li {
+.ai-roster li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.ai-roster li i {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ai-roster li span {
   min-width: 0;
   overflow: hidden;
-  padding: 5px 0;
-  border-top: 1px solid var(--border);
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 700;
-  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.ai-gemini-compact .ai-roster ul {
+  grid-template-columns: 1fr;
+  max-height: 220px;
+}
+
 @media (max-width: 520px) {
-  .ai-people ul {
+  .ai-roster ul {
     grid-template-columns: 1fr;
   }
 }
@@ -3982,7 +4048,7 @@ details.fold[open] > summary::after {
 }
 
 .ai-gemini.ai-chat:not(.ai-gemini-compact) .ai-thread {
-  padding: 52px 18px 10px;
+  padding: 52px 18px 24px;
   scrollbar-width: thin;
   scrollbar-color: #c4b5fd #f5f5f4;
 }
@@ -4190,8 +4256,48 @@ details.fold[open] > summary::after {
 .ai-chat .ai-thread-a {
   background: transparent;
   border: 0;
-  color: #292524;
+  color: #1c1917;
   padding-inline: 0;
+}
+
+.ai-chat .ai-prose,
+.ai-chat .ai-roster,
+.ai-chat .ai-ticket-list {
+  border-color: #e7e5e4;
+  background: #fff;
+  box-shadow:
+    rgba(14, 63, 126, 0.04) 0px 0px 0px 1px,
+    rgba(42, 51, 69, 0.04) 0px 1px 1px -0.5px,
+    rgba(14, 63, 126, 0.04) 0px 12px 12px -6px;
+}
+
+.ai-chat .ai-prose,
+.ai-chat .ai-roster-head strong,
+.ai-chat .ai-roster li,
+.ai-chat .ai-roster li span,
+.ai-chat .ai-ticket-problem,
+.ai-chat .ai-ticket-person,
+.ai-chat .ai-ticket-list-title {
+  color: #1c1917;
+}
+
+.ai-chat .ai-roster li {
+  background: #fafaf9;
+}
+
+.ai-chat .ai-roster-head {
+  border-bottom-color: #f5f5f4;
+}
+
+.ai-chat .ai-ticket-list {
+  padding: 4px 12px 8px;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+}
+
+.ai-chat .ai-ticket-meta,
+.ai-chat .ai-ticket-more {
+  color: #57534e;
 }
 
 .ai-chat .ai-turn-who {
