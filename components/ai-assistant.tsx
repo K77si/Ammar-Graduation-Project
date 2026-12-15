@@ -30,6 +30,59 @@ type Persona = 'user' | 'department_head' | 'technician' | 'admin'
 
 type Chip = { label: string; question: string; group: string; need?: string }
 type Turn = { q: string; a: string }
+type AnswerBlock =
+  | { type: 'title'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'ticket'; no: string; meta: string; problem: string }
+
+function answerBlocks(text: string): AnswerBlock[] | null {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  const blocks: AnswerBlock[] = []
+  let tickets = 0
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    const packed = line.match(/^(#\d+)\s+·\s+(.+)$/)
+    if (packed) {
+      const parts = packed[2].split(' — ')
+      const problem = parts.length > 1 ? (parts.pop() || '').trim() : ''
+      blocks.push({ type: 'ticket', no: packed[1], meta: parts.join(' — ').trim(), problem })
+      tickets += 1
+      continue
+    }
+    if (/^#\d+$/.test(line) && lines[index + 1] && lines[index + 2] && !/^#\d+/.test(lines[index + 1])) {
+      blocks.push({ type: 'ticket', no: line, meta: lines[index + 1], problem: lines[index + 2] })
+      tickets += 1
+      index += 2
+      continue
+    }
+    blocks.push(line.startsWith('وغيرها') ? { type: 'note', text: line } : { type: 'title', text: line })
+  }
+  return tickets >= 1 ? blocks : null
+}
+
+function AnswerText({ text }: { text: string }) {
+  const shown = visibleAnswer(text)
+  const blocks = shown ? answerBlocks(shown) : null
+  if (!shown) return <p>تعذّر عرض هذا الرد. أعد السؤال.</p>
+  if (!blocks) return <p>{shown}</p>
+  return (
+    <div className="ai-ticket-list">
+      {blocks.map((block, index) => {
+        if (block.type === 'ticket') {
+          return (
+            <div className="ai-ticket-row" key={`${block.no}-${index}`}>
+              <span className="ai-ticket-no" dir="ltr">{block.no}</span>
+              <span className="ai-ticket-meta">{block.meta}</span>
+              {block.problem ? <span className="ai-ticket-problem">{block.problem}</span> : null}
+            </div>
+          )
+        }
+        if (block.type === 'note') return <p className="ai-ticket-more" key={`note-${index}`}>{block.text}</p>
+        return <p className="ai-ticket-list-title" key={`title-${index}`}>{block.text}</p>
+      })}
+    </div>
+  )
+}
 
 function threadKey(userId: string, mode: string) {
   return `sanad-thread:${userId}:${mode}`
@@ -495,7 +548,7 @@ export function AiAssistant({
 
   const replyDetails = reply ? (
     <>
-      <p>{visibleAnswer(reply.answer) || 'تعذّر عرض هذا الرد. أعد السؤال.'}</p>
+      <AnswerText text={reply.answer} />
       {(reply.steps || []).length > 0 && (
         <ol>
           {(reply.steps || []).map((item, index) => <li key={index}>{item}</li>)}
@@ -687,7 +740,7 @@ export function AiAssistant({
             <p className="ai-thread-q">{turn.q}</p>
             <div className="ai-thread-a">
               <span className="ai-turn-who"><SanadOrb size={28} /> سند</span>
-              <p>{visibleAnswer(turn.a) || 'تعذّر عرض هذا الرد. أعد السؤال.'}</p>
+              <AnswerText text={turn.a} />
             </div>
           </div>
         ))}
