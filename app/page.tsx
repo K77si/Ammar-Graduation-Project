@@ -1058,9 +1058,9 @@ export default function Page() {
           <div className="top-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {(allowed('tickets') || allowed('approvals')) && (
               <div ref={alertsMenuRef} style={{ position: 'relative' }}>
-                <button className="icon-btn" aria-label="التنبيهات" title="التنبيهات" aria-expanded={showAlerts} onClick={() => { const next = !showAlerts; if (next) { adminNotices.forEach((item) => adminAcked.current.add(item.id)); rememberNotices(adminId, adminNotices.map((item) => item.id)); setAdminUnread(false) } setShowAlerts(next); setShowProfileMenu(false) }} style={{ position: 'relative' }}>
+                <button className="icon-btn" aria-label={adminNotices.length ? `التنبيهات، ${adminNotices.length}` : 'التنبيهات'} title="التنبيهات" aria-expanded={showAlerts} onClick={() => { const next = !showAlerts; if (next) { adminNotices.forEach((item) => adminAcked.current.add(item.id)); rememberNotices(adminId, adminNotices.map((item) => item.id)); setAdminUnread(false) } setShowAlerts(next); setShowProfileMenu(false) }}>
                   <Bell />
-                  {adminUnread && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }} />}
+                  {adminNotices.length > 0 && <span className="bell-count">{adminNotices.length}</span>}
                 </button>
                 {showAlerts && (
                   <div className="alerts-menu">

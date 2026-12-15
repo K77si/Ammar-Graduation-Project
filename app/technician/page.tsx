@@ -553,8 +553,10 @@ export default function TechnicianPage() {
           <div className="breadcrumbs"><span>لوحة الفني</span> <b>/</b> <strong>{activeTab}</strong></div>
           <div className="top-actions">
             <div ref={noticesMenuRef} style={{ position: 'relative' }}>
-              <button className="icon-btn" aria-label="التنبيهات" onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات"><Bell /></button>
-              {noticeUnread && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: '#ef4444', borderRadius: '50%' }} />}
+              <button className="icon-btn" aria-label={notices.length ? `التنبيهات، ${notices.length}` : 'التنبيهات'} onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات">
+                <Bell />
+                {notices.length > 0 && <span className="bell-count">{notices.length}</span>}
+              </button>
               {showNotices && (
                 <div className="tech-alerts-menu">
                   <strong>تنبيهات العمل</strong>
