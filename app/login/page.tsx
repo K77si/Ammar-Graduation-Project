@@ -157,7 +157,7 @@ export default function LoginPage() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'radial-gradient(circle at top, var(--surface) 0%, var(--bg) 55%, var(--bg) 100%)',
+      background: 'transparent',
       color: 'var(--text)',
       padding: '1.5rem',
       position: 'relative'
