@@ -52,6 +52,55 @@ body {
   margin: 0;
 }
 
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  inset: -18%;
+}
+
+body::before {
+  background:
+    radial-gradient(42% 36% at 18% 16%, rgba(196, 181, 253, 0.55), transparent 68%),
+    radial-gradient(36% 42% at 82% 8%, rgba(167, 139, 250, 0.38), transparent 64%),
+    radial-gradient(40% 36% at 70% 86%, rgba(186, 230, 253, 0.32), transparent 66%),
+    radial-gradient(28% 30% at 8% 78%, rgba(237, 233, 254, 0.7), transparent 62%);
+  animation: sanad-aura 32s ease-in-out infinite alternate;
+}
+
+body::after {
+  background:
+    radial-gradient(32% 28% at 62% 28%, rgba(255, 255, 255, 0.55), transparent 64%),
+    radial-gradient(34% 32% at 28% 62%, rgba(221, 214, 254, 0.42), transparent 66%);
+  animation: sanad-aura-drift 40s ease-in-out infinite alternate;
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes sanad-aura {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-3.5%, 2.5%, 0) scale(1.06); }
+  100% { transform: translate3d(2.5%, -2%, 0) scale(1.03); }
+}
+
+@keyframes sanad-aura-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1.02); }
+  50% { transform: translate3d(4%, -3%, 0) scale(1); }
+  100% { transform: translate3d(-2%, 3%, 0) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+  }
+}
+
 button,
 input,
 textarea,
@@ -84,17 +133,27 @@ select {
 }
 
 html.dark body {
+  background: var(--bg);
+}
+
+html.dark body::before {
   background:
-    radial-gradient(900px 420px at 100% -8%, rgba(139, 92, 246, 0.2), transparent 55%),
-    var(--bg);
+    radial-gradient(42% 36% at 16% 12%, rgba(139, 92, 246, 0.34), transparent 68%),
+    radial-gradient(36% 40% at 84% 6%, rgba(91, 33, 182, 0.28), transparent 64%),
+    radial-gradient(40% 36% at 68% 88%, rgba(56, 189, 248, 0.12), transparent 66%),
+    radial-gradient(28% 30% at 8% 80%, rgba(76, 29, 149, 0.22), transparent 62%);
+}
+
+html.dark body::after {
+  background:
+    radial-gradient(32% 28% at 60% 24%, rgba(196, 181, 253, 0.16), transparent 64%),
+    radial-gradient(34% 32% at 24% 66%, rgba(124, 58, 237, 0.18), transparent 66%);
 }
 
 .app-shell {
   display: flex;
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 500px at 100% -10%, rgba(124, 58, 237, 0.12), transparent 50%),
-    var(--bg);
+  background: transparent;
   color: var(--text);
 }
 
