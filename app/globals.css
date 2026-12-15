@@ -1610,6 +1610,27 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   }
 }
 
+.status-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.status-legend-row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.status-legend-row p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
 .place-repeat-open {
   flex: none;
   color: #7c3aed;

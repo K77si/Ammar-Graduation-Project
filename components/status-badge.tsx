@@ -26,13 +26,13 @@ const LEGEND: Array<[string, string, string?]> = [
 
 export function StatusLegend() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+    <div className="status-legend">
       {LEGEND.map(([status, meaning, kind]) => (
-        <div key={status} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ minWidth: '130px' }}>
+        <div key={status} className="status-legend-row">
+          <span>
             {kind === 'reopened' ? <StatusBadge status="مفتوحة" reopenReason="مثال" /> : <StatusBadge status={status} />}
           </span>
-          <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{meaning}</span>
+          <p>{meaning}</p>
         </div>
       ))}
     </div>
