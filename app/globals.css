@@ -1116,6 +1116,17 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   max-width: none;
 }
 
+.tech-queue-problem-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tech-queue-problem-copy {
+  min-width: 0;
+  flex: 1;
+}
+
 .tech-queue-problem {
   margin: 0;
   font-weight: 800;
@@ -1139,6 +1150,11 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   font-weight: 800;
 }
 
+.tech-queue-tags--kind {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
 .tech-queue-tag {
   color: #64748b;
 }
@@ -1146,8 +1162,14 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 .tech-queue-tag--outage,
 .tech-queue-tag--mine,
 .tech-queue-tag--staff {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
   border-radius: 999px;
-  padding: 1px 8px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .tech-queue-tag--outage {

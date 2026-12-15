@@ -909,12 +909,14 @@ export default function EmployeePage() {
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
                     <td className="tech-queue-problem-cell">
-                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
-                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                      <span className="tech-queue-tags">
-                        <span className="tech-queue-tag tech-queue-tag--staff">بلاغ موظف</span>
-                        {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span> : null}
-                      </span>
+                      <div className="tech-queue-problem-line">
+                        <span className="tech-queue-tags tech-queue-tags--kind"><span className="tech-queue-tag tech-queue-tag--staff">بلاغ موظف</span></span>
+                        <div className="tech-queue-problem-copy">
+                          <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                          {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
+                          {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tags"><span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span></span> : null}
+                        </div>
+                      </div>
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
@@ -945,14 +947,22 @@ export default function EmployeePage() {
                   <tr key={t.id} onClick={() => openTicket(t)}>
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="tech-queue-problem-cell">
-                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
-                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                      <span className="tech-queue-tags">
-                        {t.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span>}
-                        {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
-                        {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
-                        {t.is_private && <span className="tech-queue-tag">خاص</span>}
-                      </span>
+                      <div className="tech-queue-problem-line">
+                        <span className="tech-queue-tags tech-queue-tags--kind">
+                          {t.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span>}
+                        </span>
+                        <div className="tech-queue-problem-copy">
+                          <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                          {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
+                          {(t.status === 'بانتظار الموظف' && t.user_id === userId) || criticalOutageTicket(t, outageYes) || t.is_private ? (
+                            <span className="tech-queue-tags">
+                              {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
+                              {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
+                              {t.is_private && <span className="tech-queue-tag">خاص</span>}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell">
