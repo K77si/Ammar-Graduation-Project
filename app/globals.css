@@ -3596,9 +3596,59 @@ details.fold[open] > summary::after {
   white-space: pre-line;
 }
 
-.ai-thread-a:has(.ai-ticket-list) {
+.ai-thread-a:has(.ai-ticket-list),
+.ai-thread-a:has(.ai-people) {
   padding: 8px 10px;
   border-radius: 12px;
+}
+
+.ai-people-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.ai-people-title span {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ai-people ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.ai-people li {
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .ai-people ul {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ai-ticket-list-title,

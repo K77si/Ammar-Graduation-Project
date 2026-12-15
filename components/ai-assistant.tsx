@@ -70,10 +70,30 @@ function answerBlocks(text: string): AnswerBlock[] | null {
   return tickets >= 1 ? blocks : null
 }
 
+function peopleDirectory(text: string) {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  const heading = lines[0]?.match(/^(موظفو قسم .+|فنيو قسم .+|رؤساء قسم .+|حسابات قسم .+):\s*(\d+)\.$/)
+  if (!heading || lines.length < 3) return null
+  const names = lines.slice(1).filter((line) => line && !line.startsWith('وغيرها') && !/^#\d+/.test(line))
+  if (names.length < 2) return null
+  return { title: heading[1], count: heading[2], names }
+}
+
 function AnswerText({ text }: { text: string }) {
   const shown = visibleAnswer(text)
-  const blocks = shown ? answerBlocks(shown) : null
+  const people = shown ? peopleDirectory(shown) : null
+  const blocks = shown && !people ? answerBlocks(shown) : null
   if (!shown) return <p>تعذّر عرض هذا الرد. أعد السؤال.</p>
+  if (people) {
+    return (
+      <div className="ai-people">
+        <p className="ai-people-title">{people.title}<span>{people.count}</span></p>
+        <ul>
+          {people.names.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
+        </ul>
+      </div>
+    )
+  }
   if (!blocks) return <p>{shown}</p>
   return (
     <div className="ai-ticket-list">

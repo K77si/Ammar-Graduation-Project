@@ -105,7 +105,7 @@ export default function EmployeePage() {
   const [ticketNoQuery, setTicketNoQuery] = useState('')
   const [listFilter, setListFilter] = useState<'الكل' | 'لم تُغلق' | 'مغلقة'>('الكل')
   const [headStatusFilter, setHeadStatusFilter] = useState<'الكل' | 'مفتوحة' | 'قيد المعالجة' | 'بانتظار الموظف' | 'عاجلة'>('الكل')
-  const [portalView, setPortalView] = useState<'اسأل سند' | 'البلاغات'>('البلاغات')
+  const [portalView, setPortalView] = useState<'اسأل سند' | 'البلاغات' | 'بلاغات الموظفين'>('البلاغات')
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [noticeUnread, setNoticeUnread] = useState(false)
   const noticeAcked = useRef(new Set<string>())
@@ -650,18 +650,19 @@ export default function EmployeePage() {
     window.location.href = '/login'
   }
 
+  const staffView = isHead && portalView === 'بلاغات الموظفين'
   const visibleTickets = useMemo(() => {
     const term = normalizeDigits(ticketQuery).trim().toLowerCase()
     const plainTerm = term.replace(/#/g, '')
     return tickets.filter((ticket) => {
-      if (!isHead && ticket.user_id !== userId) return false
-      if (isHead) {
-        if (ticket.is_outage) return false
+      if (staffView) {
+        if (ticket.is_outage || ticket.user_id === userId) return false
         if (headStatusFilter === 'مفتوحة' && ticket.status !== 'مفتوحة') return false
         if (headStatusFilter === 'قيد المعالجة' && ticket.status !== 'قيد المعالجة') return false
         if (headStatusFilter === 'بانتظار الموظف' && ticket.status !== 'بانتظار الموظف') return false
         if (headStatusFilter === 'عاجلة' && !(ticket.priority === 'عاجل' && isActive(ticket.status))) return false
-      } else {
+      } else if (ticket.user_id !== userId) return false
+      if (!staffView) {
         if (listFilter === 'لم تُغلق' && (ticket.status === 'منجزة' || ticket.status === 'مغلقة' || ticket.status === 'ملغاة')) return false
         if (listFilter === 'مغلقة' && ticket.status !== 'منجزة' && ticket.status !== 'مغلقة') return false
       }
@@ -676,23 +677,22 @@ export default function EmployeePage() {
       const waiting = (ticket: TicketItem) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId
       return Number(waiting(b)) - Number(waiting(a))
     })
-  }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, headStatusFilter, isHead, userId])
+  }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, headStatusFilter, staffView, userId])
 
-  const staffTickets = tickets.filter((ticket) => !ticket.is_outage)
-  const statTickets = isHead ? staffTickets : tickets.filter((ticket) => ticket.user_id === userId)
+  const statTickets = tickets.filter((ticket) => ticket.user_id === userId)
   const openTicketsCount = statTickets.filter((t) => isActive(t.status)).length
   const closedTicketsCount = statTickets.filter(t => t.status === 'مغلقة' || t.status === 'منجزة').length
   const openOutages = tickets.filter((ticket) => ticket.is_outage && isActive(ticket.status))
   const awaitingMe = tickets.filter((ticket) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId)
   const headSummary = useMemo(() => {
-    const staff = tickets.filter((ticket) => !ticket.is_outage)
+    const staff = tickets.filter((ticket) => !ticket.is_outage && ticket.user_id !== userId)
     return [
       { key: 'مفتوحة' as const, label: 'المفتوحة', value: staff.filter((t) => t.status === 'مفتوحة').length },
       { key: 'قيد المعالجة' as const, label: 'قيد المعالجة', value: staff.filter((t) => t.status === 'قيد المعالجة').length },
       { key: 'بانتظار الموظف' as const, label: 'بانتظار الموظف', value: staff.filter((t) => t.status === 'بانتظار الموظف').length },
       { key: 'عاجلة' as const, label: 'العاجلة', value: staff.filter((t) => t.priority === 'عاجل' && isActive(t.status)).length }
     ]
-  }, [tickets])
+  }, [tickets, userId])
   const matchedFaqs = useMemo(() => (
     outageMode ? [] : quickTips(title, faultType, faqs)
   ), [title, faultType, faqs, outageMode])
@@ -797,8 +797,9 @@ export default function EmployeePage() {
           </div>
         )}
         <div className="portal-switch">
-          <button type="button" className={portalView === 'اسأل سند' ? 'active' : ''} onClick={() => setPortalView('اسأل سند')}><Bot size={16} /> اسأل سند</button>
           <button type="button" className={portalView === 'البلاغات' ? 'active' : ''} onClick={() => setPortalView('البلاغات')}><Ticket size={16} /> البلاغات</button>
+          {isHead && <button type="button" className={portalView === 'بلاغات الموظفين' ? 'active' : ''} onClick={() => setPortalView('بلاغات الموظفين')}><UserRound size={16} /> بلاغات الموظفين</button>}
+          <button type="button" className={portalView === 'اسأل سند' ? 'active' : ''} onClick={() => setPortalView('اسأل سند')}><Bot size={16} /> اسأل سند</button>
         </div>
         {portalView === 'اسأل سند' ? (
           <div className="ask-sanad">
@@ -807,8 +808,8 @@ export default function EmployeePage() {
         ) : (
         <>
         <div className="employee-portal-section-lead">
-          <h2>{isHead ? `بلاغات موظفي قسم ${headDepartment}` : 'سجل بلاغاتي'}</h2>
-          <p>{isHead ? 'بلاغات الموظفين في قسمك فقط، من دون بلاغ التعطل.' : 'تابع بلاغاتك وحالتها.'}</p>
+          <h2>{staffView ? `بلاغات موظفي قسم ${headDepartment}` : 'سجل بلاغاتي'}</h2>
+          <p>{staffView ? 'بلاغات موظفي قسمك فقط، من دون بلاغ التعطل.' : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
 
         {isHead && openOutages.length > 0 && (
@@ -831,7 +832,7 @@ export default function EmployeePage() {
           </div>
         )}
 
-        {isHead ? (
+        {staffView ? (
           <div className="head-dept-summary">
             <b className="head-dept-summary-title">ملخص بلاغات موظفي {headDepartment}</b>
             <div className="head-dept-summary-grid">
@@ -872,7 +873,7 @@ export default function EmployeePage() {
           text={ticketQuery}
           onText={setTicketQuery}
           textLabel="بحث في البلاغات"
-          textPlaceholder={isHead ? 'ابحث في بلاغات القسم: المشكلة، الموظف، الحالة، الفني...' : 'ابحث في بلاغاتك: المشكلة، الحالة، الفني...'}
+          textPlaceholder={staffView ? 'ابحث في بلاغات الموظفين: المشكلة، الموظف، الحالة، الفني...' : 'ابحث في بلاغاتك: المشكلة، الحالة، الفني...'}
         />
 
         {/* الجدول */}
@@ -881,9 +882,9 @@ export default function EmployeePage() {
             <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : visibleTickets.length === 0 ? (
             <div className="empty-state">
-              {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : (isHead ? `لا توجد بلاغات من موظفي قسم ${headDepartment}.` : 'لا توجد بلاغات مسجلة حالياً.')}
+              {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : (staffView ? `لا توجد بلاغات من موظفي قسم ${headDepartment}.` : 'لا توجد بلاغات مسجلة حالياً.')}
             </div>
-          ) : isHead ? (
+          ) : staffView ? (
             <div className="tech-queue-wrap">
             <table className="tech-queue tech-queue--head">
               <colgroup>
