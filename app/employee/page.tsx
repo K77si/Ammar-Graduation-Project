@@ -11,7 +11,6 @@ import { TicketConversation } from '@/components/ticket-conversation'
 import { AiAssistant } from '@/components/ai-assistant'
 import { TicketSearch } from '@/components/ticket-search'
 import { departmentLabel, formatTicketNo, greetingStyle, normalizeDigits, packSitePlace, ticketNoStyle, ticketNumberMatches, ticketStatusPresentation } from '@/lib/display'
-import { recurringPlaces } from '@/lib/place-patterns'
 import type { TicketNoteRow } from '@/lib/internal-note'
 import { useGreeting } from '@/lib/use-greeting'
 import { rememberNotices, unseenNotices } from '@/lib/seen-notices'
@@ -608,7 +607,11 @@ export default function EmployeePage() {
   const openNewTicket = (outage: boolean, seedTitle = '', seedFault = '') => {
     resetNewTicket()
     setOutageMode(outage)
-    if (outage) setFaultType('شبكة')
+    if (outage) {
+      setFaultType('شبكة')
+      const dept = (headDepartment || headDeptRef.current).trim()
+      if (dept) setSitePlace(`إدارة قسم ${dept}`)
+    }
     if (seedTitle) {
       setTitle(seedTitle)
       if (!outage) setPriority(suggestPriority(seedTitle))
@@ -653,6 +656,7 @@ export default function EmployeePage() {
     return tickets.filter((ticket) => {
       if (!isHead && ticket.user_id !== userId) return false
       if (isHead) {
+        if (ticket.is_outage) return false
         if (headStatusFilter === 'مفتوحة' && ticket.status !== 'مفتوحة') return false
         if (headStatusFilter === 'قيد المعالجة' && ticket.status !== 'قيد المعالجة') return false
         if (headStatusFilter === 'بانتظار الموظف' && ticket.status !== 'بانتظار الموظف') return false
@@ -674,18 +678,19 @@ export default function EmployeePage() {
     })
   }, [tickets, ticketQuery, ticketNoQuery, names, listFilter, headStatusFilter, isHead, userId])
 
-  const statTickets = isHead ? tickets : tickets.filter((ticket) => ticket.user_id === userId)
+  const staffTickets = tickets.filter((ticket) => !ticket.is_outage)
+  const statTickets = isHead ? staffTickets : tickets.filter((ticket) => ticket.user_id === userId)
   const openTicketsCount = statTickets.filter((t) => isActive(t.status)).length
   const closedTicketsCount = statTickets.filter(t => t.status === 'مغلقة' || t.status === 'منجزة').length
   const openOutages = tickets.filter((ticket) => ticket.is_outage && isActive(ticket.status))
-  const placeRepeats = useMemo(() => isHead ? recurringPlaces(tickets, Date.now()).slice(0, 4) : [], [tickets, isHead])
   const awaitingMe = tickets.filter((ticket) => ticket.status === 'بانتظار الموظف' && ticket.user_id === userId)
   const headSummary = useMemo(() => {
+    const staff = tickets.filter((ticket) => !ticket.is_outage)
     return [
-      { key: 'مفتوحة' as const, label: 'المفتوحة', value: tickets.filter((t) => t.status === 'مفتوحة').length },
-      { key: 'قيد المعالجة' as const, label: 'قيد المعالجة', value: tickets.filter((t) => t.status === 'قيد المعالجة').length },
-      { key: 'بانتظار الموظف' as const, label: 'بانتظار الموظف', value: tickets.filter((t) => t.status === 'بانتظار الموظف').length },
-      { key: 'عاجلة' as const, label: 'العاجلة', value: tickets.filter((t) => t.priority === 'عاجل' && isActive(t.status)).length }
+      { key: 'مفتوحة' as const, label: 'المفتوحة', value: staff.filter((t) => t.status === 'مفتوحة').length },
+      { key: 'قيد المعالجة' as const, label: 'قيد المعالجة', value: staff.filter((t) => t.status === 'قيد المعالجة').length },
+      { key: 'بانتظار الموظف' as const, label: 'بانتظار الموظف', value: staff.filter((t) => t.status === 'بانتظار الموظف').length },
+      { key: 'عاجلة' as const, label: 'العاجلة', value: staff.filter((t) => t.priority === 'عاجل' && isActive(t.status)).length }
     ]
   }, [tickets])
   const matchedFaqs = useMemo(() => (
@@ -780,7 +785,7 @@ export default function EmployeePage() {
 
       {/* المحتوى */}
       <div className="employee-portal-body">
-        {isHead && <p className="head-portal-banner">بوابة رئيس قسم {headDepartment}. هذه بلاغات موظفي القسم، والمكان الذي يتكرر فيه العطل هذا الشهر.</p>}
+        {isHead && <p className="head-portal-banner">بوابة رئيس قسم {headDepartment}. هذه بلاغات موظفي القسم.</p>}
         {awaitingMe.length > 0 && (
           <div className="employee-wait-list">
             {awaitingMe.map((ticket) => (
@@ -802,8 +807,8 @@ export default function EmployeePage() {
         ) : (
         <>
         <div className="employee-portal-section-lead">
-          <h2>{isHead ? `بلاغات قسم ${headDepartment}` : 'سجل بلاغاتي'}</h2>
-          <p>{isHead ? 'الحالة والفني ومكان التكرار من أول الشاشة.' : 'تابع بلاغاتك وحالتها.'}</p>
+          <h2>{isHead ? `بلاغات موظفي قسم ${headDepartment}` : 'سجل بلاغاتي'}</h2>
+          <p>{isHead ? 'بلاغات الموظفين في قسمك فقط، من دون بلاغ التعطل.' : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
 
         {isHead && openOutages.length > 0 && (
@@ -828,7 +833,7 @@ export default function EmployeePage() {
 
         {isHead ? (
           <div className="head-dept-summary">
-            <b className="head-dept-summary-title">ملخص {headDepartment}</b>
+            <b className="head-dept-summary-title">ملخص بلاغات موظفي {headDepartment}</b>
             <div className="head-dept-summary-grid">
               {headSummary.map((item) => (
                 <button
@@ -842,14 +847,6 @@ export default function EmployeePage() {
                   <strong>{item.value}</strong>
                 </button>
               ))}
-            </div>
-            <div className="head-place-repeats">
-              <b>أماكن يتكرر فيها العطل هذا الشهر</b>
-              {placeRepeats.length > 0 ? (
-                <ul>
-                  {placeRepeats.map((item) => <li key={item.key}>{item.sentence}</li>)}
-                </ul>
-              ) : <p>لا يتكرر عطل في مبنى ودور هذا الشهر.</p>}
             </div>
           </div>
         ) : (
@@ -884,7 +881,7 @@ export default function EmployeePage() {
             <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : visibleTickets.length === 0 ? (
             <div className="empty-state">
-              {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}
+              {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : (isHead ? `لا توجد بلاغات من موظفي قسم ${headDepartment}.` : 'لا توجد بلاغات مسجلة حالياً.')}
             </div>
           ) : isHead ? (
             <div className="tech-queue-wrap">
@@ -1142,6 +1139,7 @@ export default function EmployeePage() {
                     <span className={`ticket-field${missingPlace ? ' is-missing' : ''}`}><input value={sitePlace} onChange={(event) => setSitePlace(event.target.value)} placeholder={outageMode ? 'المكان' : 'المكان *'} aria-label="المكان" aria-invalid={missingPlace} /></span>
                     {!outageMode && <input value={deviceNumber} onChange={(event) => setDeviceNumber(event.target.value)} placeholder="رقم الجهاز" aria-label="رقم الجهاز" />}
                   </div>
+                  {outageMode && <p className="ticket-compose-hint">المكان يُعبأ بإدارة قسمك، ويمكنك تعديله.</p>}
                   {submitAttempted && !locationComplete && <p className="ticket-compose-hint is-missing" role="alert">{outageMode ? 'المبنى والدور حقول إلزامية.' : 'المبنى والدور والمكان حقول إلزامية.'}</p>}
                   <label className="ticket-compose-file">
                     <span>إرفاق ملفات</span>
