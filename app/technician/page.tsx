@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity, ArrowDownLeft, Bell, Bot, Check, CircleHelp, Info, LayoutDashboard, LogOut, Menu, Moon, RefreshCw, Sun, Ticket, Wrench, X, MessageSquare, BarChart3, Send
 } from 'lucide-react'
+import { NoticeList, noticeBellCount } from '@/components/notice-menu'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
@@ -553,44 +554,28 @@ export default function TechnicianPage() {
           <div className="breadcrumbs"><span>لوحة الفني</span> <b>/</b> <strong>{activeTab}</strong></div>
           <div className="top-actions">
             <div ref={noticesMenuRef} style={{ position: 'relative' }}>
-              <button className="icon-btn" aria-label={notices.length ? `التنبيهات، ${notices.length}` : 'التنبيهات'} onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات">
+              <button className="icon-btn" aria-label={noticeBellCount(notices) ? `التنبيهات، ${noticeBellCount(notices)} بلاغ` : 'التنبيهات'} onClick={() => { const next = !showNotices; if (next) { notices.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notices.map((item) => item.id)); setNoticeUnread(false) } setShowNotices(next); setShowProfileMenu(false) }} title="التنبيهات">
                 <Bell />
-                {notices.length > 0 && <span className="bell-count">{notices.length}</span>}
+                {noticeBellCount(notices) > 0 && <span className="bell-count">{noticeBellCount(notices)}</span>}
               </button>
               {showNotices && (
-                <div className="tech-alerts-menu">
-                  <strong>تنبيهات العمل</strong>
-                  <DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />
-                  {notices.length === 0 ? (
-                    <p className="alerts-empty">{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</p>
-                  ) : notices.map((notice) => {
+                <NoticeList
+                  title="تنبيهات العمل"
+                  count={noticeBellCount(notices)}
+                  empty={alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}
+                  extra={<DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />}
+                  items={notices.map((notice) => {
                     const ticket = notice.ticketId ? tickets.find((item) => item.id === notice.ticketId) : undefined
                     const ticketNo = ticket ? formatTicketNo(ticket.ticket_number) : (notice.message.match(/#\d+/)?.[0] || '')
-                    if (!ticket) {
-                      return (
-                        <p key={notice.id} className="tech-notice-static">
-                          <span className={`tech-notice-tag tech-notice-tag--${notice.kind}`}>{noticeKindLabel(notice.kind)}</span>
-                          <span className="tech-notice-text">{notice.message}</span>
-                        </p>
-                      )
-                    }
-                    return (
-                      <button
-                        key={notice.id}
-                        type="button"
-                        className={`tech-notice-item tech-notice-item--${notice.kind}`}
-                        onClick={() => {
-                          setShowNotices(false)
-                          void openTicket(ticket)
-                        }}
-                      >
-                        <span className={`tech-notice-tag tech-notice-tag--${notice.kind}`}>{noticeKindLabel(notice.kind)}</span>
-                        {ticketNo && ticketNo !== '—' ? <span className="tech-notice-no" dir="ltr">{ticketNo}</span> : null}
-                        <span className="tech-notice-text">{notice.message}</span>
-                      </button>
-                    )
+                    return { id: notice.id, kind: notice.kind, label: noticeKindLabel(notice.kind), detail: notice.message, ticketNo }
                   })}
-                </div>
+                  onPick={(id) => {
+                    const notice = notices.find((item) => item.id === id)
+                    const ticket = notice?.ticketId ? tickets.find((item) => item.id === notice.ticketId) : undefined
+                    setShowNotices(false)
+                    if (ticket) void openTicket(ticket)
+                  }}
+                />
               )}
             </div>
             <button className="icon-btn" aria-label="المساعدة" onClick={() => setShowHelpModal(true)} title="معلومات النظام"><CircleHelp /></button>
@@ -707,7 +692,7 @@ export default function TechnicianPage() {
                         <button className="text-btn" onClick={() => goTickets('مفتوحة')}>فتح قائمة الانتظار <ArrowDownLeft /></button>
                       </div>
                     </div>
-                  ) : (
+                  ) : myCount > 0 ? (
                     <div className="suggestion">
                       <div className="suggestion-icon"><Wrench /></div>
                       <div>
@@ -716,7 +701,7 @@ export default function TechnicianPage() {
                         <button type="button" className="text-btn" onClick={() => { setActiveTab('بلاغاتي'); setMenu(false) }}>بلاغاتي ({myCount}) <ArrowDownLeft /></button>
                       </div>
                     </div>
-                  )}
+                  ) : <p className="empty-state">لا توجد بلاغات في الانتظار ولا بلاغات مسندة إليك.</p>}
                 </section>
               </div>
             </>
@@ -739,13 +724,13 @@ export default function TechnicianPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginTop: '16px' }}>
                   <div style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}><small style={{ color: 'var(--text-muted)', fontWeight: 700 }}>أنجز في الفترة</small><strong style={{ display: 'block', fontSize: '22px', marginTop: '4px' }}>{finishedInPeriod}</strong></div>
                   <div style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}><small style={{ color: 'var(--text-muted)', fontWeight: 700 }}>ما زال بيدك</small><strong style={{ display: 'block', fontSize: '22px', marginTop: '4px' }}>{stillMine}</strong><small style={{ color: 'var(--text-muted)' }}>العمل الحالي، لا يتبع الفترة</small></div>
-                  <div style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}><small style={{ color: 'var(--text-muted)', fontWeight: 700 }}>متوسط التقييم</small><strong style={{ display: 'block', fontSize: '22px', marginTop: '4px' }}>{averageRating === null ? '—' : `${averageRating} من 5`}</strong><small style={{ color: 'var(--text-muted)' }}>{ratingValues.length ? `من ${ratingValues.length} تقييم في الفترة` : 'لا تقييم في الفترة'}</small></div>
+                  <div style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '12px 14px' }}><small style={{ color: 'var(--text-muted)', fontWeight: 700 }}>متوسط التقييم</small><strong style={{ display: 'block', fontSize: '22px', marginTop: '4px' }} className={averageRating === null ? 'metric-empty' : undefined}>{averageRating === null ? 'لا بيانات' : `${averageRating} من 5`}</strong><small style={{ color: 'var(--text-muted)' }}>{ratingValues.length ? `من ${ratingValues.length} تقييم في الفترة` : 'لا تقييم في الفترة'}</small></div>
                 </div>
                 <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   {myAnalyticsTickets.length > 0 ? statusStats.map((stat) => (
                     <ProgressBar key={stat.label} label={stat.label} count={stat.count} total={myAnalyticsTickets.length} color={statusTone(stat.label).color} />
                   )) : (
-                    <div style={{ textAlign: 'center', opacity: 0.6, padding: '20px' }}>لا توجد بلاغات مسندة إليك في هذه الفترة.</div>
+                    <div className="empty-state">لا توجد بلاغات مسندة إليك في هذه الفترة.</div>
                   )}
                 </div>
               </section>

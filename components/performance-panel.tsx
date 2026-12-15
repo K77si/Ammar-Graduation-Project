@@ -70,7 +70,7 @@ export function ticketsOpenedInRange<T extends { created_at?: string | null }>(t
 }
 
 export function formatDuration(ms: number | null) {
-  if (ms === null || !Number.isFinite(ms)) return '—'
+  if (ms === null || !Number.isFinite(ms)) return 'لا بيانات'
   const minutes = Math.max(1, Math.round(ms / 60000))
   if (minutes < 60) return `${minutes} د`
   const hours = Math.floor(minutes / 60)
@@ -313,7 +313,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
         {cards.map(([label, value, note]) => (
           <div key={label} className="perf-card">
             <small style={{ ...muted, fontWeight: 700 }}>{label}</small>
-            <strong style={{ display: 'block', fontSize: '22px', margin: '4px 0', direction: 'rtl' }}>{value}</strong>
+            <strong className={value === 'لا بيانات' ? 'metric-empty' : undefined} style={{ display: 'block', fontSize: '22px', margin: '4px 0', direction: 'rtl' }}>{value}</strong>
             <small style={muted}>{note}</small>
           </div>
         ))}
@@ -341,7 +341,7 @@ export function PerformancePanel({ tickets, events, technicians, showRaterNotes 
                     <td>{tech.done}</td>
                     <td>{tech.active}</td>
                     <td>{formatDuration(tech.resolve)}</td>
-                    <td>{tech.rating === null ? '—' : `${tech.rating.toFixed(1)} من 5، ${tech.rated} تقييم`}</td>
+                    <td>{tech.rating === null ? 'لا بيانات' : `${tech.rating.toFixed(1)} من 5، ${tech.rated} تقييم`}</td>
                   </tr>
                   {showRaterNotes && openNotes[tech.id] && tech.reviews.length > 0 && (
                     <tr>

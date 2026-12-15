@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { Ticket, PlusCircle, LogOut, Moon, Sun, Bell, X, MessageSquare, Star, Bot, Printer, Wifi, UserRound, Monitor, AppWindow, CircleDot } from 'lucide-react'
+import { NoticeList, noticeBellCount } from '@/components/notice-menu'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
@@ -700,11 +701,12 @@ export default function EmployeePage() {
   const missingFloor = submitAttempted && !siteFloor.trim()
   const missingPlace = submitAttempted && !outageMode && !sitePlace.trim()
   const shownStars = hoverRating || pickedRating
+  const employeeBellCount = noticeBellCount(notifications.map((notice) => ({ ticketId: notice.ticketId || ticketIdFromNoticeId(notice.id) })))
 
   if (!entered) return <main className="employee-portal" style={{ minHeight: '100vh' }} aria-busy="true" />
 
   return (
-    <main dir="rtl" className="employee-portal sanad-portal-modern-v20251203">
+    <main dir="rtl" className={`employee-portal sanad-portal-modern-v20251203${isHead ? ' head-portal' : ''}`}>
       
       {/* شريط الإشعارات المتحرك العلوي (Live Ticker Banner) */}
       {liveBanner && (
@@ -739,45 +741,30 @@ export default function EmployeePage() {
 
         <div className="employee-portal-toolbar">
           <div ref={notifMenuRef} style={{ position: 'relative' }}>
-            <button onClick={() => { const next = !showNotifMenu; if (next) { notifications.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notifications.map((item) => item.id)); setNoticeUnread(false) } setShowNotifMenu(next) }} aria-label={notifications.length ? `التنبيهات، ${notifications.length}` : 'التنبيهات'} title="التنبيهات" style={{ background: 'var(--surface)', border: `1px solid ${'var(--border)'}`, borderRadius: '10px', width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text)', position: 'relative' }}>
+            <button className="icon-btn" onClick={() => { const next = !showNotifMenu; if (next) { notifications.forEach((item) => noticeAcked.current.add(item.id)); rememberNotices(userId, notifications.map((item) => item.id)); setNoticeUnread(false) } setShowNotifMenu(next) }} aria-label={employeeBellCount ? `التنبيهات، ${employeeBellCount} بلاغ` : 'التنبيهات'} title="التنبيهات">
               <Bell size={18} />
-              {notifications.length > 0 && <span className="bell-count">{notifications.length}</span>}
+              {employeeBellCount > 0 && <span className="bell-count">{employeeBellCount}</span>}
             </button>
             {showNotifMenu && (
-              <div className="employee-alerts-menu">
-                <strong>الإشعارات والتنبيهات</strong>
-                <DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />
-                {notifications.length === 0 ? (
-                  <p className="alerts-empty" style={{ fontSize: '12px', margin: 0, color: '#94a3b8' }}>{alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}</p>
-                ) : notifications.map((n) => {
-                  const ticketId = n.ticketId || ticketIdFromNoticeId(n.id)
+              <NoticeList
+                title="الإشعارات والتنبيهات"
+                count={employeeBellCount}
+                empty={alertsOn ? 'لا توجد تنبيهات جديدة.' : 'تنبيهات البوابة متوقفة من إعدادات النظام.'}
+                extra={<DesktopNotifyStatus permission={notifyPermission} onEnable={requestNotify} />}
+                items={notifications.map((notice) => {
+                  const ticketId = notice.ticketId || ticketIdFromNoticeId(notice.id)
                   const ticket = ticketId ? tickets.find((item) => item.id === ticketId) : undefined
-                  const ticketNo = ticket ? formatTicketNo(ticket.ticket_number) : (n.message.match(/#\d+/)?.[0] || '')
-                  if (!ticket) {
-                    return (
-                      <p key={n.id} className="tech-notice-static">
-                        <span className={`tech-notice-tag tech-notice-tag--${n.kind}`}>{empNoticeKindLabel(n.kind)}</span>
-                        <span className="tech-notice-text">{n.message}</span>
-                      </p>
-                    )
-                  }
-                  return (
-                    <button
-                      key={n.id}
-                      type="button"
-                      className={`tech-notice-item tech-notice-item--${n.kind}`}
-                      onClick={() => {
-                        setShowNotifMenu(false)
-                        void openTicket(ticket)
-                      }}
-                    >
-                      <span className={`tech-notice-tag tech-notice-tag--${n.kind}`}>{empNoticeKindLabel(n.kind)}</span>
-                      {ticketNo && ticketNo !== '—' ? <span className="tech-notice-no" dir="ltr">{ticketNo}</span> : null}
-                      <span className="tech-notice-text">{n.message}</span>
-                    </button>
-                  )
+                  const ticketNo = ticket ? formatTicketNo(ticket.ticket_number) : (notice.message.match(/#\d+/)?.[0] || '')
+                  return { id: notice.id, kind: notice.kind, label: empNoticeKindLabel(notice.kind), detail: notice.message, ticketNo }
                 })}
-              </div>
+                onPick={(id) => {
+                  const notice = notifications.find((item) => item.id === id)
+                  const ticketId = notice ? (notice.ticketId || ticketIdFromNoticeId(notice.id)) : ''
+                  const ticket = ticketId ? tickets.find((item) => item.id === ticketId) : undefined
+                  setShowNotifMenu(false)
+                  if (ticket) void openTicket(ticket)
+                }}
+              />
             )}
           </div>
 
@@ -793,6 +780,7 @@ export default function EmployeePage() {
 
       {/* المحتوى */}
       <div className="employee-portal-body">
+        {isHead && <p className="head-portal-banner">بوابة رئيس قسم {headDepartment}. هذه بلاغات موظفي القسم، والمكان الذي يتكرر فيه العطل هذا الشهر.</p>}
         {awaitingMe.length > 0 && (
           <div className="employee-wait-list">
             {awaitingMe.map((ticket) => (
@@ -814,8 +802,8 @@ export default function EmployeePage() {
         ) : (
         <>
         <div className="employee-portal-section-lead">
-          <h2>{isHead ? `بلاغات ${headDepartment}` : 'سجل بلاغاتي'}</h2>
-          <p>{isHead ? `متابعة بلاغات موظفي ${headDepartment}.` : 'تابع بلاغاتك وحالتها.'}</p>
+          <h2>{isHead ? `بلاغات قسم ${headDepartment}` : 'سجل بلاغاتي'}</h2>
+          <p>{isHead ? 'الحالة والفني ومكان التكرار من أول الشاشة.' : 'تابع بلاغاتك وحالتها.'}</p>
         </div>
 
         {isHead && openOutages.length > 0 && (
@@ -855,14 +843,14 @@ export default function EmployeePage() {
                 </button>
               ))}
             </div>
-            {placeRepeats.length > 0 && (
-              <div className="head-place-repeats">
-                <b>أماكن يتكرر فيها العطل هذا الشهر</b>
+            <div className="head-place-repeats">
+              <b>أماكن يتكرر فيها العطل هذا الشهر</b>
+              {placeRepeats.length > 0 ? (
                 <ul>
                   {placeRepeats.map((item) => <li key={item.key}>{item.sentence}</li>)}
                 </ul>
-              </div>
-            )}
+              ) : <p>لا يتكرر عطل في مبنى ودور هذا الشهر.</p>}
+            </div>
           </div>
         ) : (
           <div className="stats-grid">
@@ -895,7 +883,7 @@ export default function EmployeePage() {
           {loading ? (
             <div className="skeleton-list" aria-label="جاري التحميل">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton-row" />)}</div>
           ) : visibleTickets.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div className="empty-state">
               {ticketQuery.trim() || ticketNoQuery.trim() || listFilter !== 'الكل' || headStatusFilter !== 'الكل' ? 'لا توجد بلاغات مطابقة.' : 'لا توجد بلاغات مسجلة حالياً.'}
             </div>
           ) : isHead ? (

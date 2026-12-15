@@ -43,6 +43,20 @@ export function TicketTools(props: ToolsProps) {
   return <Tools key={`${ticket.id}|${ticket.status}|${ticket.assigned_to || ''}|${ticket.reopen_reason || ''}|${ticket.resolution || ''}|${ticket.fault_type || ''}|${ticket.priority || ''}|${props.resolutionDraft || ''}`} {...props} problemText={problemText ?? ticket.title} />
 }
 
+function nextStep(ticket: WorkflowTicket, actor: ToolsProps['actor'], owner: boolean) {
+  if (ticket.status === 'ملغاة') return 'البلاغ ملغى.'
+  if (ticket.status === 'مغلقة') return owner ? 'قيّم الخدمة إن لم تقيّمها بعد.' : 'البلاغ مغلق.'
+  if (ticket.status === 'منجزة') return owner ? 'أكّد الإغلاق، ثم قيّم الخدمة.' : 'بانتظار تأكيد صاحب البلاغ.'
+  if (ticket.status === 'بانتظار الموظف') return owner ? 'اكتب ردك في المحادثة. الفني ينتظره.' : 'بانتظار رد الموظف في المحادثة.'
+  if (!ticket.assigned_to) {
+    if (actor === 'technician') return 'استلم البلاغ ليُسند إليك.'
+    if (actor === 'admin') return 'عيّن فنياً. البلاغ ما زال بلا مسؤول.'
+    return 'بانتظار أن يستلمه فني.'
+  }
+  if (ticket.status === 'قيد المعالجة') return owner ? 'الفني يعمل على البلاغ.' : 'أكمل المعالجة أو اطلب معلومة من الموظف.'
+  return 'البلاغ مفتوح وبانتظار المعالجة.'
+}
+
 function Tools({ ticket, actor, userId, department = '', technicians, events, notes, busy, onRun, onOutageChanged, resolutionDraft, showRating, claimHint = '', problemText = '' }: ToolsProps) {
   const [reason, setReason] = useState('')
   const [resolution, setResolution] = useState(resolutionDraft || ticket.resolution || '')
@@ -71,6 +85,9 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
 
   return (
     <div className="ticket-tools" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
+      <p className="ticket-next-step"><b>الخطوة التالية: </b>{nextStep(ticket, actor, owner)}</p>
+      <details className="ticket-more">
+        <summary>نص البلاغ والموقع</summary>
       <TicketProblemBody problem={bodyText} labelId={`ticket-problem-${ticket.id}`} />
       <div className="ticket-location-grid" aria-label="موقع البلاغ">
         <div><b>المبنى</b><span>{place.building.trim() || locationUnset}</span></div>
@@ -119,6 +136,7 @@ function Tools({ ticket, actor, userId, department = '', technicians, events, no
           <b>سبب الفتح: </b>{ticket.reopen_reason.trim()}
         </p>
       )}
+      </details>
       <OutageConfirmPanel
         ticket={ticket}
         role={actor === 'head' ? 'department_head' : actor === 'employee' ? 'user' : actor === 'technician' ? 'technician' : actor === 'admin' ? 'admin' : 'user'}

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { ImportUsersModal } from '@/components/import-users-modal'
 import { AdminOwnerGate } from '@/components/admin-owner-gate'
+import { NoticeList, noticeBellCount } from '@/components/notice-menu'
 import { SanadMark } from '@/components/sanad-mark'
 import { TicketFiles } from '@/components/ticket-files'
 import { TicketHistory, TicketTools } from '@/components/ticket-tools'
@@ -1058,36 +1059,27 @@ export default function Page() {
           <div className="top-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {(allowed('tickets') || allowed('approvals')) && (
               <div ref={alertsMenuRef} style={{ position: 'relative' }}>
-                <button className="icon-btn" aria-label={adminNotices.length ? `التنبيهات، ${adminNotices.length}` : 'التنبيهات'} title="التنبيهات" aria-expanded={showAlerts} onClick={() => { const next = !showAlerts; if (next) { adminNotices.forEach((item) => adminAcked.current.add(item.id)); rememberNotices(adminId, adminNotices.map((item) => item.id)); setAdminUnread(false) } setShowAlerts(next); setShowProfileMenu(false) }}>
+                <button className="icon-btn" aria-label={noticeBellCount(adminNotices) ? `التنبيهات، ${noticeBellCount(adminNotices)} بلاغ` : 'التنبيهات'} title="التنبيهات" aria-expanded={showAlerts} onClick={() => { const next = !showAlerts; if (next) { adminNotices.forEach((item) => adminAcked.current.add(item.id)); rememberNotices(adminId, adminNotices.map((item) => item.id)); setAdminUnread(false) } setShowAlerts(next); setShowProfileMenu(false) }}>
                   <Bell />
-                  {adminNotices.length > 0 && <span className="bell-count">{adminNotices.length}</span>}
+                  {noticeBellCount(adminNotices) > 0 && <span className="bell-count">{noticeBellCount(adminNotices)}</span>}
                 </button>
                 {showAlerts && (
-                  <div className="alerts-menu">
-                    <div className="alerts-menu-head">
-                      <strong>تنبيهات الإدارة</strong>
-                      {adminNotices.length > 0 && <span className="alerts-count">{adminNotices.length}</span>}
-                    </div>
-                    {sysSettings.email_alerts === false ? (
-                      <p className="alerts-empty">تنبيهات البوابة متوقفة من إعدادات النظام.</p>
-                    ) : adminNotices.length === 0 ? (
-                      <p className="alerts-empty">لا توجد تنبيهات جديدة.</p>
-                    ) : adminNotices.map((notice) => (
-                      <button key={notice.id} type="button" className={`alerts-card alerts-card--${notice.kind}`} aria-label={notice.message} onClick={() => {
-                        setShowAlerts(false)
-                        if (notice.ticketId) {
-                          const ticket = tickets.find((item) => item.id === notice.ticketId)
-                          if (ticket && allowed('tickets')) openAdminTicket(ticket)
-                        } else if (notice.kind === 'approval' && allowed('approvals')) {
-                          setActiveTab('الاعتمادات')
-                        }
-                      }}>
-                        <span className={`alerts-card-tag alerts-card-tag--${notice.kind}`}>{adminNoticeLabel(notice.kind)}</span>
-                        {notice.ticketNo && <Ltr as="span" className="alerts-card-no">{notice.ticketNo}</Ltr>}
-                        <span className="alerts-card-text">{notice.detail}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <NoticeList
+                    title="تنبيهات الإدارة"
+                    count={noticeBellCount(adminNotices)}
+                    empty={sysSettings.email_alerts === false ? 'تنبيهات البوابة متوقفة من إعدادات النظام.' : 'لا توجد تنبيهات جديدة.'}
+                    items={sysSettings.email_alerts === false ? [] : adminNotices.map((notice) => ({ id: notice.id, kind: notice.kind, label: adminNoticeLabel(notice.kind), detail: notice.detail, ticketNo: notice.ticketNo }))}
+                    onPick={(id) => {
+                      const notice = adminNotices.find((item) => item.id === id)
+                      setShowAlerts(false)
+                      if (notice?.ticketId) {
+                        const ticket = tickets.find((item) => item.id === notice.ticketId)
+                        if (ticket && allowed('tickets')) openAdminTicket(ticket)
+                      } else if (notice?.kind === 'approval' && allowed('approvals')) {
+                        setActiveTab('الاعتمادات')
+                      }
+                    }}
+                  />
                 )}
               </div>
             )}
@@ -1247,7 +1239,7 @@ export default function Page() {
                     {deptStats.length > 0 ? deptStats.map((stat, i) => (
                       <ProgressBar key={i} label={stat.label} count={stat.count} total={analyticsTickets.length} color={i % 2 === 0 ? '#8b5cf6' : '#10b981'} />
                     )) : (
-                      <div style={{ textAlign: 'center', opacity: 0.6, padding: '20px' }}>لا توجد بلاغات في هذه الفترة.</div>
+                      <div className="empty-state">لا توجد بلاغات في هذه الفترة.</div>
                     )}
                   </div>
                 </section>

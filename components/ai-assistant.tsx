@@ -125,6 +125,13 @@ const GROUP_HINT: Record<string, string> = {
   'إعدادات': 'نسخ حل منجز إلى الأسئلة الشائعة.'
 }
 
+const SAMPLE: Record<Persona, { ask: string; answer: string }> = {
+  admin: { ask: 'تقرير اليوم', answer: 'مثال: اليوم 4 بلاغات مفتوحة، وواحد عاجل بلا فني.' },
+  technician: { ask: 'أبدأ بأي بلاغ', answer: 'مثال: ابدأ بتعطل القسم، ثم العاجل الأقدم في الطابور.' },
+  department_head: { ask: 'بلاغات موظفين قسمي', answer: 'مثال: عند قسمك 3 بلاغات مفتوحة، اثنان منها على الشبكة في المبنى 3.' },
+  user: { ask: 'الطابعة لا تطبع', answer: 'مثال: تأكد من الورق والطاقة ثم أعد التشغيل. إذا بقيت كذلك ارفع بلاغاً.' }
+}
+
 const INTRO: Record<Persona, string> = {
   admin: 'ماذا تريد أن أنفّذ لك اليوم؟',
   technician: 'اكتب طلبك بلغتك. ينفّذ ما تسمح به صلاحية الفني، ويطلب تأكيدك قبل أي تغيير.',
@@ -597,6 +604,9 @@ export function AiAssistant({
   )
 
   const welcome = thread.length === 0 && !reply && !loading
+  const sample = SAMPLE[persona]
+  const featured = visiblePrompts.find((prompt) => prompt.question === sample.ask) || visiblePrompts[0]
+  const moreGroups = featured ? groups.filter((group) => visiblePrompts.some((prompt) => prompt.group === group && prompt.question !== featured.question)) : []
   const shortcuts = !guiding && groups.map((group) => (
     <div key={group} className="ai-gemini-group">
       <p className="ai-gemini-group-label">{compact ? 'أو اختر إجراءً' : group}</p>
@@ -647,7 +657,31 @@ export function AiAssistant({
             <p className="ai-chat-sub">{intro}</p>
           </div>
         )}
-        {welcome && Array.isArray(shortcuts) && shortcuts.length > 0 ? <div className="ai-shortcuts">{shortcuts}</div> : null}
+        {welcome && featured ? (
+          <div className="ai-start">
+            <div className="ai-example">
+              <span>مثال</span>
+              <b>{sample.ask}</b>
+              <p>{sample.answer}</p>
+            </div>
+            <button type="button" className="ai-primary-ask" disabled={!ready || loading} onClick={() => void send({ question: featured.question })}>{featured.label}</button>
+            {moreGroups.length > 0 && (
+              <details className="ai-more-asks">
+                <summary>أوامر أخرى</summary>
+                {moreGroups.map((group) => (
+                  <div key={group} className="ai-gemini-group">
+                    <p className="ai-gemini-group-label">{group}</p>
+                    <div className="ai-gemini-prompts">
+                      {visiblePrompts.filter((prompt) => prompt.group === group && prompt.question !== featured.question).map((prompt) => (
+                        <button key={prompt.question} type="button" disabled={!ready || loading} onClick={() => void send({ question: prompt.question })}>{prompt.label}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </details>
+            )}
+          </div>
+        ) : null}
         {thread.map((turn, index) => (
           <div key={`past-${index}`} className="ai-turn">
             <p className="ai-thread-q">{turn.q}</p>
