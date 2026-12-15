@@ -93,32 +93,32 @@ body > * {
 }
 
 .login-stage {
-  background-color: #e4dcf4;
+  background-color: #f3eefb;
   background-image:
-    radial-gradient(42% 38% at 14% 16%, rgba(167, 139, 250, 0.5), transparent 68%),
-    radial-gradient(38% 42% at 88% 10%, rgba(139, 92, 246, 0.28), transparent 70%),
-    radial-gradient(40% 36% at 80% 88%, rgba(125, 168, 240, 0.34), transparent 72%),
-    radial-gradient(34% 32% at 18% 84%, rgba(196, 181, 253, 0.42), transparent 70%);
+    radial-gradient(42% 38% at 14% 16%, rgba(167, 139, 250, 0.26), transparent 68%),
+    radial-gradient(38% 42% at 88% 10%, rgba(139, 92, 246, 0.14), transparent 70%),
+    radial-gradient(40% 36% at 80% 88%, rgba(125, 168, 240, 0.16), transparent 72%),
+    radial-gradient(34% 32% at 18% 84%, rgba(196, 181, 253, 0.2), transparent 70%);
   background-repeat: no-repeat;
   animation: login-wash 6s ease-in-out infinite alternate;
 }
 
 html.dark .login-stage {
-  background-color: #12102a;
+  background-color: #100e22;
   background-image:
-    radial-gradient(42% 38% at 14% 16%, rgba(139, 92, 246, 0.36), transparent 68%),
-    radial-gradient(38% 42% at 88% 10%, rgba(109, 40, 217, 0.24), transparent 70%),
-    radial-gradient(40% 36% at 80% 88%, rgba(56, 189, 248, 0.16), transparent 72%),
-    radial-gradient(34% 32% at 18% 84%, rgba(167, 139, 250, 0.22), transparent 70%);
+    radial-gradient(42% 38% at 14% 16%, rgba(139, 92, 246, 0.2), transparent 68%),
+    radial-gradient(38% 42% at 88% 10%, rgba(109, 40, 217, 0.12), transparent 70%),
+    radial-gradient(40% 36% at 80% 88%, rgba(56, 189, 248, 0.08), transparent 72%),
+    radial-gradient(34% 32% at 18% 84%, rgba(167, 139, 250, 0.12), transparent 70%);
 }
 
 @keyframes login-wash {
   0% {
-    background-color: #e4dcf4;
+    background-color: #f3eefb;
     background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%;
   }
   100% {
-    background-color: #ddd4f6;
+    background-color: #eee8f8;
     background-position: 72% 58%, 8% 64%, 16% 12%, 84% 18%;
   }
 }
@@ -129,11 +129,11 @@ html.dark .login-stage {
 
 @keyframes login-wash-dark {
   0% {
-    background-color: #12102a;
+    background-color: #100e22;
     background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%;
   }
   100% {
-    background-color: #1a1438;
+    background-color: #161230;
     background-position: 72% 58%, 8% 64%, 16% 12%, 84% 18%;
   }
 }
