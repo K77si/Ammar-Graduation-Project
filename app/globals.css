@@ -674,17 +674,6 @@ html.dark body::after {
   margin-bottom: 10px;
 }
 
-.head-portal-banner {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--radius-card);
-  background: rgba(124, 58, 237, 0.1);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.7;
-}
-
 .ai-start {
   display: flex;
   flex-direction: column;

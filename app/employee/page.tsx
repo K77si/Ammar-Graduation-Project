@@ -785,7 +785,6 @@ export default function EmployeePage() {
 
       {/* المحتوى */}
       <div className="employee-portal-body">
-        {isHead && <p className="head-portal-banner">بوابة رئيس قسم {headDepartment}. هذه بلاغات موظفي القسم.</p>}
         {awaitingMe.length > 0 && (
           <div className="employee-wait-list">
             {awaitingMe.map((ticket) => (
