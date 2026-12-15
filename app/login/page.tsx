@@ -152,12 +152,11 @@ export default function LoginPage() {
   }
 
   return (
-    <main dir="rtl" style={{
+    <main dir="rtl" className="login-stage" style={{
       minHeight: '100vh',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'transparent',
       color: 'var(--text)',
       padding: '1.5rem',
       position: 'relative'
