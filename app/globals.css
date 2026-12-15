@@ -63,18 +63,19 @@ body::after {
 
 body::before {
   background:
-    radial-gradient(46% 40% at 12% 8%, rgba(167, 139, 250, 0.72), transparent 70%),
-    radial-gradient(40% 44% at 88% 4%, rgba(139, 92, 246, 0.45), transparent 66%),
-    radial-gradient(44% 40% at 78% 92%, rgba(125, 211, 252, 0.5), transparent 68%),
-    radial-gradient(32% 34% at 6% 86%, rgba(221, 214, 254, 0.92), transparent 64%);
-  animation: sanad-aura 32s ease-in-out infinite alternate;
+    radial-gradient(58% 50% at 6% 0%, rgba(139, 92, 246, 0.9), transparent 62%),
+    radial-gradient(50% 52% at 100% 6%, rgba(99, 102, 241, 0.62), transparent 60%),
+    radial-gradient(54% 48% at 92% 100%, rgba(56, 189, 248, 0.7), transparent 58%),
+    radial-gradient(46% 42% at 0% 100%, rgba(192, 132, 252, 0.78), transparent 60%),
+    radial-gradient(42% 38% at 48% 42%, rgba(196, 181, 253, 0.55), transparent 68%);
+  animation: sanad-aura 14s ease-in-out infinite alternate;
 }
 
 body::after {
   background:
-    radial-gradient(36% 32% at 58% 22%, rgba(255, 255, 255, 0.75), transparent 66%),
-    radial-gradient(38% 36% at 24% 58%, rgba(196, 181, 253, 0.58), transparent 68%);
-  animation: sanad-aura-drift 40s ease-in-out infinite alternate;
+    radial-gradient(40% 36% at 72% 28%, rgba(167, 139, 250, 0.48), transparent 64%),
+    radial-gradient(38% 34% at 18% 58%, rgba(125, 211, 252, 0.42), transparent 66%);
+  animation: sanad-aura-drift 18s ease-in-out infinite alternate;
 }
 
 body > * {
@@ -84,14 +85,14 @@ body > * {
 
 @keyframes sanad-aura {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-3.5%, 2.5%, 0) scale(1.06); }
-  100% { transform: translate3d(2.5%, -2%, 0) scale(1.03); }
+  50% { transform: translate3d(-8%, 6%, 0) scale(1.14); }
+  100% { transform: translate3d(7%, -6%, 0) scale(1.08); }
 }
 
 @keyframes sanad-aura-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1.02); }
-  50% { transform: translate3d(4%, -3%, 0) scale(1); }
-  100% { transform: translate3d(-2%, 3%, 0) scale(1.05); }
+  0% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(9%, -7%, 0) scale(1); }
+  100% { transform: translate3d(-6%, 8%, 0) scale(1.1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -138,16 +139,17 @@ html.dark body {
 
 html.dark body::before {
   background:
-    radial-gradient(42% 36% at 16% 12%, rgba(139, 92, 246, 0.34), transparent 68%),
-    radial-gradient(36% 40% at 84% 6%, rgba(91, 33, 182, 0.28), transparent 64%),
-    radial-gradient(40% 36% at 68% 88%, rgba(56, 189, 248, 0.12), transparent 66%),
-    radial-gradient(28% 30% at 8% 80%, rgba(76, 29, 149, 0.22), transparent 62%);
+    radial-gradient(58% 50% at 6% 0%, rgba(139, 92, 246, 0.62), transparent 62%),
+    radial-gradient(50% 52% at 100% 6%, rgba(109, 40, 217, 0.48), transparent 60%),
+    radial-gradient(54% 48% at 92% 100%, rgba(56, 189, 248, 0.32), transparent 58%),
+    radial-gradient(46% 42% at 0% 100%, rgba(124, 58, 237, 0.5), transparent 60%),
+    radial-gradient(42% 38% at 48% 42%, rgba(167, 139, 250, 0.28), transparent 68%);
 }
 
 html.dark body::after {
   background:
-    radial-gradient(32% 28% at 60% 24%, rgba(196, 181, 253, 0.16), transparent 64%),
-    radial-gradient(34% 32% at 24% 66%, rgba(124, 58, 237, 0.18), transparent 66%);
+    radial-gradient(40% 36% at 72% 28%, rgba(196, 181, 253, 0.3), transparent 64%),
+    radial-gradient(38% 34% at 18% 58%, rgba(99, 102, 241, 0.26), transparent 66%);
 }
 
 .app-shell {
@@ -1605,7 +1607,8 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 }
 
 .employee-tickets-panel {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   overflow-x: visible;
@@ -1846,7 +1849,8 @@ table.employee-tickets-table--head col.employee-col-priority {
 }
 
 .stat-card {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(124, 58, 237, 0.12);
   padding: 1.25rem 1.35rem;
   border-radius: var(--portal-stat-radius, 18px);
@@ -4289,7 +4293,8 @@ details.fold[open] > summary::after {
 }
 
 .panel {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 1.5rem;
