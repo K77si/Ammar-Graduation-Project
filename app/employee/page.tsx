@@ -911,12 +911,10 @@ export default function EmployeePage() {
                     <td className="tech-queue-problem-cell">
                       <p className="tech-queue-problem" dir="rtl">{t.title}</p>
                       {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                      {t.is_outage ? (
-                        <span className="tech-queue-tags">
-                          <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>
-                          {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span> : null}
-                        </span>
-                      ) : null}
+                      <span className="tech-queue-tags">
+                        <span className="tech-queue-tag tech-queue-tag--staff">بلاغ موظف</span>
+                        {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span> : null}
+                      </span>
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
@@ -949,14 +947,12 @@ export default function EmployeePage() {
                     <td className="tech-queue-problem-cell">
                       <p className="tech-queue-problem" dir="rtl">{t.title}</p>
                       {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                      {(t.status === 'بانتظار الموظف' && t.user_id === userId) || t.is_outage || t.is_private ? (
-                        <span className="tech-queue-tags">
-                          {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
-                          {t.is_outage && <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span>}
-                          {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
-                          {t.is_private && <span className="tech-queue-tag">خاص</span>}
-                        </span>
-                      ) : null}
+                      <span className="tech-queue-tags">
+                        {t.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span>}
+                        {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
+                        {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
+                        {t.is_private && <span className="tech-queue-tag">خاص</span>}
+                      </span>
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell">
@@ -981,6 +977,7 @@ export default function EmployeePage() {
               <div>
                 <div className="tech-sheet-kicker">
                   <span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(selectedTicket.ticket_number)}</span>
+                  {selectedTicket.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : selectedTicket.user_id === userId ? <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span> : <span className="tech-queue-tag tech-queue-tag--staff">بلاغ موظف</span>}
                   <StatusBadge status={selectedTicket.status} reopenReason={selectedTicket.reopen_reason} />
                   {selectedTicket.rating ? <span className="tech-sheet-rate">التقييم {selectedTicket.rating}/5</span> : null}
                 </div>
