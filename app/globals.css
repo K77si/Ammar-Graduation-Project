@@ -1610,6 +1610,17 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   }
 }
 
+.help-sheet {
+  max-height: min(720px, calc(100dvh - 48px));
+  overflow: auto;
+}
+
+.help-sheet .modal-head {
+  top: 0;
+  margin: -1.5rem -1.5rem 1rem !important;
+  padding: 1.15rem 1.5rem 0.95rem !important;
+}
+
 .status-legend {
   display: flex;
   flex-direction: column;
