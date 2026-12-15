@@ -1010,7 +1010,14 @@ export default function Page() {
 
   const [monthClock, setMonthClock] = useState<number | null>(null)
   useEffect(() => { setMonthClock(Date.now()) }, [])
-  const placeRepeats = useMemo(() => monthClock === null ? [] : recurringPlaces(tickets, monthClock).slice(0, 5), [tickets, monthClock])
+  const placeRepeats = useMemo(() => {
+    if (monthClock === null) return []
+    const rows = tickets.map((ticket) => {
+      const requester = users.find((person) => person.id === ticket.user_id)
+      return { ...ticket, department: ticket.affected_department || requester?.department || '' }
+    })
+    return recurringPlaces(rows, monthClock).slice(0, 5)
+  }, [tickets, users, monthClock])
 
   const approvedCount = users.filter((u) => u.is_approved).length
   const pendingCount = users.filter((u) => u.is_approved === false).length
@@ -1156,7 +1163,13 @@ export default function Page() {
                   <div className="place-repeat-list">
                     {placeRepeats.map((item) => (
                       <button key={item.key} type="button" className="place-repeat-row" onClick={() => { setTicketStatus('الكل'); setTicketNoQuery(''); setTicketQuery(item.place); setActiveTab('البلاغات'); setMenu(false) }}>
-                        <strong>{item.sentence}</strong>
+                        <span className="place-repeat-where">
+                          {item.building ? <b><small>المبنى</small>{item.building}</b> : null}
+                          {item.floor ? <b><small>الدور</small>{item.floor}</b> : null}
+                          {!item.building && !item.floor ? <b>{item.place}</b> : null}
+                          <b><small>القسم</small>{item.department}</b>
+                        </span>
+                        <strong>{item.detail}</strong>
                         <span>عرض البلاغات</span>
                       </button>
                     ))}

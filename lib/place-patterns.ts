@@ -1,11 +1,14 @@
-import { unpackSitePlace } from '@/lib/display'
+import { departmentLabel, unpackSitePlace } from '@/lib/display'
 
 export type PlaceRepeat = {
   key: string
   place: string
+  building: string
+  floor: string
+  department: string
   fault: string
   count: number
-  sentence: string
+  detail: string
 }
 
 const FAULT_PHRASE: Record<string, string> = {
@@ -36,19 +39,21 @@ function sameMonth(value: string | null | undefined, now: Date) {
 }
 
 export function recurringPlaces(
-  tickets: Array<{ created_at?: string | null; site_place?: string | null; fault_type?: string | null; status?: string | null }>,
+  tickets: Array<{ created_at?: string | null; site_place?: string | null; fault_type?: string | null; status?: string | null; department?: string | null }>,
   nowMs: number
 ) {
   const now = new Date(nowMs)
-  const groups = new Map<string, { place: string; fault: string; count: number }>()
+  const groups = new Map<string, { place: string; building: string; floor: string; department: string; fault: string; count: number }>()
   for (const ticket of tickets) {
     if (ticket.status === 'ملغاة') continue
     if (!sameMonth(ticket.created_at, now)) continue
+    const site = unpackSitePlace(ticket.site_place)
     const place = placeLabel(ticket.site_place)
     if (!place) continue
+    const department = departmentLabel(ticket.department)
     const fault = (ticket.fault_type || '').trim() || 'أخرى'
-    const key = `${place}·${fault}`
-    const current = groups.get(key) || { place, fault, count: 0 }
+    const key = `${place}·${department}·${fault}`
+    const current = groups.get(key) || { place, building: site.building, floor: site.floor, department, fault, count: 0 }
     current.count += 1
     groups.set(key, current)
   }
@@ -59,9 +64,12 @@ export function recurringPlaces(
       return {
         key,
         place: item.place,
+        building: item.building,
+        floor: item.floor,
+        department: item.department,
         fault: item.fault,
         count: item.count,
-        sentence: `«${item.place}» تكرر فيه ${kind} ${timesLabel(item.count)} هذا الشهر.`
+        detail: `${kind} تكرر ${timesLabel(item.count)} هذا الشهر.`
       }
     })
     .sort((a, b) => b.count - a.count || a.place.localeCompare(b.place, 'ar'))
