@@ -1054,11 +1054,15 @@ table.tech-queue col.tech-queue-col-priority {
 }
 
 table.tech-queue--employee col.employee-col-no {
+  width: 12%;
+}
+
+table.tech-queue--employee col.employee-col-kind {
   width: 14%;
 }
 
 table.tech-queue--employee col.employee-col-problem {
-  width: 46%;
+  width: 36%;
 }
 
 table.tech-queue--employee col.employee-col-status {
@@ -1066,7 +1070,7 @@ table.tech-queue--employee col.employee-col-status {
 }
 
 table.tech-queue--employee col.employee-col-worker {
-  width: 22%;
+  width: 20%;
 }
 
 table.tech-queue--head col.employee-col-no {
@@ -1125,6 +1129,59 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
 .tech-queue-problem-copy {
   min-width: 0;
   flex: 1;
+}
+
+.employee-tickets-panel .tech-queue-problem {
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.employee-tickets-panel .status-badge {
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-weight: 800;
+}
+
+.ticket-worker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ticket-worker.is-waiting {
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.ticket-worker-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ticket-worker.is-waiting .ticket-worker-mark {
+  background: transparent;
+  color: var(--text-muted);
 }
 
 .tech-queue-problem {
@@ -1569,8 +1626,8 @@ table.tech-queue tbody tr.tech-queue-row--late:hover {
   table.tech-queue--head td:nth-child(2),
   table.tech-queue--head th:nth-child(5),
   table.tech-queue--head td:nth-child(5),
-  table.tech-queue--employee th:nth-child(4),
-  table.tech-queue--employee td:nth-child(4) {
+  table.tech-queue--employee th:nth-child(5),
+  table.tech-queue--employee td:nth-child(5) {
     display: none;
   }
 }

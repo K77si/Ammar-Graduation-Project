@@ -909,14 +909,9 @@ export default function EmployeePage() {
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
                     <td className="employee-col-requester-cell">{t.user_id ? (names[t.user_id] || 'موظف') : 'غير معروف'}</td>
                     <td className="tech-queue-problem-cell">
-                      <div className="tech-queue-problem-line">
-                        <span className="tech-queue-tags tech-queue-tags--kind"><span className="tech-queue-tag tech-queue-tag--staff">بلاغ موظف</span></span>
-                        <div className="tech-queue-problem-copy">
-                          <p className="tech-queue-problem" dir="rtl">{t.title}</p>
-                          {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                          {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tags"><span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span></span> : null}
-                        </div>
-                      </div>
+                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
+                      {criticalOutageTicket(t, outageYes) ? <span className="tech-queue-tags"><span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span></span> : null}
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell"><PriorityBadge priority={t.priority} /></td>
@@ -930,6 +925,7 @@ export default function EmployeePage() {
             <table className="tech-queue tech-queue--employee">
               <colgroup>
                 <col className="employee-col-no" />
+                <col className="employee-col-kind" />
                 <col className="employee-col-problem" />
                 <col className="employee-col-status" />
                 <col className="employee-col-worker" />
@@ -937,39 +933,44 @@ export default function EmployeePage() {
               <thead>
                 <tr>
                   <th>رقم البلاغ</th>
+                  <th>نوع البلاغ</th>
                   <th>المشكلة</th>
                   <th>الحالة</th>
                   <th>يعمل عليها</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleTickets.map((t) => (
+                {visibleTickets.map((t) => {
+                  const worker = t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : '')
+                  const waiting = !worker
+                  const workerLabel = worker || 'بانتظار فني'
+                  return (
                   <tr key={t.id} onClick={() => openTicket(t)}>
                     <td className="card-no"><span className="ticket-no" style={ticketNoStyle}>{formatTicketNo(t.ticket_number)}</span></td>
+                    <td className="tech-queue-pill-cell">
+                      {t.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span>}
+                    </td>
                     <td className="tech-queue-problem-cell">
-                      <div className="tech-queue-problem-line">
-                        <span className="tech-queue-tags tech-queue-tags--kind">
-                          {t.is_outage ? <span className="tech-queue-tag tech-queue-tag--outage">بلاغ قسم</span> : <span className="tech-queue-tag tech-queue-tag--mine">بلاغي</span>}
+                      <p className="tech-queue-problem" dir="rtl">{t.title}</p>
+                      {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
+                      {(t.status === 'بانتظار الموظف' && t.user_id === userId) || criticalOutageTicket(t, outageYes) || t.is_private ? (
+                        <span className="tech-queue-tags">
+                          {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
+                          {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
+                          {t.is_private && <span className="tech-queue-tag">خاص</span>}
                         </span>
-                        <div className="tech-queue-problem-copy">
-                          <p className="tech-queue-problem" dir="rtl">{t.title}</p>
-                          {t.user_id === userId && waitAsks[t.id] ? <p className="tech-queue-ask" dir="rtl">{waitAsks[t.id]}</p> : null}
-                          {(t.status === 'بانتظار الموظف' && t.user_id === userId) || criticalOutageTicket(t, outageYes) || t.is_private ? (
-                            <span className="tech-queue-tags">
-                              {t.status === 'بانتظار الموظف' && t.user_id === userId && <span className="tech-queue-tag tech-queue-tag--wait">مطلوب ردك</span>}
-                              {criticalOutageTicket(t, outageYes) && <span className="tech-queue-tag tech-queue-tag--critical">فائق الأهمية</span>}
-                              {t.is_private && <span className="tech-queue-tag">خاص</span>}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
+                      ) : null}
                     </td>
                     <td className="tech-queue-pill-cell"><StatusBadge status={t.status} reopenReason={t.reopen_reason} /></td>
                     <td className="tech-queue-pill-cell">
-                      {t.assigneeName || (t.assigned_to ? (names[t.assigned_to] || 'فني الدعم') : 'بانتظار فني')}
+                      <span className={`ticket-worker${waiting ? ' is-waiting' : ''}`}>
+                        <span className="ticket-worker-mark" aria-hidden="true">{waiting ? '·' : workerLabel.trim().charAt(0)}</span>
+                        {workerLabel}
+                      </span>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
             </div>
